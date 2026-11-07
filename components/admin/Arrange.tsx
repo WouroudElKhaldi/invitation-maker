@@ -228,9 +228,10 @@ export function useArrange({ screen, inv, setInv, sels, setSels, onPick, ar, onK
         }
       });
     };
-    const onUp = () => { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); setGuides({}); setReadout(""); };
+    const onUp = () => { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp); setGuides({}); setReadout(""); };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
   };
 
   const onPointerDown = (e: RPointerEvent<HTMLDivElement>) => {
@@ -247,6 +248,12 @@ export function useArrange({ screen, inv, setInv, sels, setSels, onPick, ar, onK
     }
     if (!hit) { setSels([]); return; }
     const it = itemOf(hit);
+    // On a touch screen the first tap only selects, so swiping over the page still scrolls it.
+    if (e.pointerType === "touch" && !liveSels.current.some((s) => same(s, it))) {
+      setSels(e.shiftKey ? [...liveSels.current, ...withGroup(it)] : withGroup(it));
+      onPick(it);
+      return;
+    }
     e.preventDefault();
     if (e.shiftKey) {
       // Shift adds to the selection or takes the item out of it.
@@ -430,8 +437,12 @@ export function SelectionBox({ screen, canvas, sels, start, guides, readout, too
             });
           }
           if (bar.current) {
-            const [x, y] = at((u.l + u.r) / 2, u.t);
-            Object.assign(bar.current.style, { display: "flex", left: `${x}px`, top: `${y - 46}px` });
+            const bw = bar.current.offsetWidth, bh = bar.current.offsetHeight;
+            const [x, y] = at((u.l + u.r) / 2, u.t), [, yb] = at(0, u.b);
+            const left = Math.max(c.scrollLeft + 6, Math.min(x - bw / 2, c.scrollLeft + c.clientWidth - bw - 6));
+            const gap = matchMedia("(pointer: coarse)").matches ? 58 : 46;
+            const top = y - gap - bh < c.scrollTop + 4 ? yb + 28 : y - gap - bh;
+            Object.assign(bar.current.style, { display: "flex", left: `${left}px`, top: `${top}px`, translate: "none" });
           }
         }
         // Guide lines across the page at what was snapped to.

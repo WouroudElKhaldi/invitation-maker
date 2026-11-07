@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { Block, BlockData, Invitation, L, Lang, Languages, Layer, Paint } from "@/lib/types";
 import { PAINT_FOILS, PAINT_MODES, SHAPES, TEXT_STYLES, paintCss } from "@/lib/canvas";
 import { ORNAMENTS, ORNAMENT_GROUPS } from "@/lib/ornaments";
-import { InlineEdit, SelectionBox, align, copyStyle, duplicate, duplicateMany, groupLayers, hasStyle, moveBefore, newId, pasteStyle, readMove, readPos, removeLayer, removeLayers, restack, same, setLayer, setMove, setPos, useArrange, type Item, type Sel } from "./Arrange";
+import { InlineEdit, SelectionBox, align, findEl, copyStyle, duplicate, duplicateMany, groupLayers, hasStyle, moveBefore, newId, pasteStyle, readMove, readPos, removeLayer, removeLayers, restack, same, setLayer, setMove, setPos, useArrange, type Item, type Sel } from "./Arrange";
 import { isDark, BG_STYLES, BLOCK_GROUPS, BUTTON_STYLES, DECOR_FILTERS, DECOR_MOTIONS, DIVIDERS, EXTRA_ARABIC_FONTS, EXTRA_ENGLISH_FONTS, FONT_GROUPS, HEADING_STYLES, HERO_ANIMS, HERO_POSITIONS, ITEM_BLOCKS, LINK_BLOCKS, MONOGRAM_STYLES, NAME_LAYOUTS, OPENING_MARKS, PALETTE_GROUPS, TEXT_ALIGNS, TEXT_BLOCKS, BLOCKS, FOILS, PAGE_TEXTURES, DATE_STYLES, DECORS, DECOR_GROUPS, DECOR_LAYOUTS, EFFECTS, EVENTS, FONTS, FRAMES, LABELS, MOTIFS, OPENINGS, PALETTES, SCROLLS, SECTION_STYLES, TEMPLATES, TEXTURES, THEMES, decorOf, hasTwoNames, newBlock, uid } from "@/lib/catalog";
 import InvitationView from "@/components/invitation/InvitationView";
 import { DecorArt, decorVars } from "@/components/invitation/Decor";
@@ -20,6 +20,9 @@ export default function Editor({ initial }: { initial: Invitation }) {
   const [inv, setInv] = useState(initial);
   const [tab, setTab] = useState<Tab>("templates");
   const [panel, setPanel] = useState(true);
+  // On a phone the panel is a sheet over the bottom of the screen: half height or tall.
+  const [tall, setTall] = useState(false);
+  const [phone, setPhone] = useState(false);
   const [openBlock, setOpenBlock] = useState<string | null>(null);
   const [state, setState] = useState<"saved" | "saving" | "error">("saved");
   const [message, setMessage] = useState("");
@@ -54,7 +57,16 @@ export default function Editor({ initial }: { initial: Invitation }) {
   const langs = inv.languages;
 
   const fit = () => { const h = stage.current?.clientHeight ?? 700; setZoom(Math.max(40, Math.min(100, Math.floor(((h - 28) / 812) * 100)))); };
-  useEffect(() => { setOrigin(window.location.origin); fit(); }, []);
+  useEffect(() => {
+    setOrigin(window.location.origin); fit();
+    // Phones start on the invitation itself, with the tools in the bar at the bottom.
+    const mq = window.matchMedia("(max-width: 760px)");
+    if (mq.matches) { setPanel(false); setDevice("phone"); }
+    setPhone(mq.matches);
+    const change = () => setPhone(mq.matches);
+    mq.addEventListener("change", change);
+    return () => mq.removeEventListener("change", change);
+  }, []);
 
   useEffect(() => {
     if (first.current) { first.current = false; return; }
@@ -106,11 +118,28 @@ export default function Editor({ initial }: { initial: Invitation }) {
   const arMode = (inv.languages === "both" ? previewLang : inv.languages) === "ar";
   const say = (m: string) => { setFlash(m); setTimeout(() => setFlash(""), 1600); };
   const arrange = useArrange({ screen, inv, setInv, sels, setSels, ar: arMode, onKey: (k) => { if (k === "help") setHelp((h) => !h); else say(k === "copied" ? "Copied. Ctrl+V pastes." : "Style copied. Ctrl+Alt+V pastes it."); }, onPick: (s) => {
-    setTab("arrange"); setPanel(true);
+    if (!phone || panel) { setTab("arrange"); setPanel(true); }
     const el = screen.current?.querySelector(s.kind === "ly" ? `[data-ly="${s.id}"]` : `[data-mv="${CSS.escape(s.key)}"]`);
     const b = el?.closest<HTMLElement>("[data-block]")?.dataset.block;
     if (b) setTarget(b);
   } });
+  useEffect(() => {
+    const els = sels.map((s) => findEl(screen.current, s)).filter((x): x is HTMLElement => !!x);
+    els.forEach((x) => x.setAttribute("data-picked", ""));
+    return () => els.forEach((x) => x.removeAttribute("data-picked"));
+  });
+  const selKey = sels.map((s) => (s.kind === "ly" ? s.id : s.key)).join(",");
+  useEffect(() => {
+    if (!phone || !panel || !sels.length) return;
+    const id = window.setTimeout(() => {
+      const sc = screen.current, el = sels.map((s) => findEl(sc, s)).find(Boolean);
+      if (!sc || !el) return;
+      const a = sc.getBoundingClientRect(), r = el.getBoundingClientRect();
+      if (r.top < a.top + 60 || r.bottom > a.bottom - 20) sc.scrollBy({ top: r.top + r.height / 2 - (a.top + a.height / 2), behavior: "smooth" });
+    }, 80);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phone, panel, tall, selKey]);
   // The list of movable parts comes from the page itself, so it always matches what is shown.
   useEffect(() => {
     const t = setTimeout(() => setParts([...new Set([...(screen.current?.querySelectorAll<HTMLElement>("[data-mv]") ?? [])].map((e) => e.dataset.mv!))]), 300);
@@ -233,6 +262,7 @@ export default function Editor({ initial }: { initial: Invitation }) {
   const tools = sel && (many ? <>
     {ALIGN.map(([how, title, d]) => <button key={how} type="button" title={title} onClick={() => lineUp(how)}><Ico d={d} /></button>)}
     {sels.length > 2 && <button type="button" title="Equal space across" onClick={() => lineUp("spread-x")}><Ico d={ICON.spreadX} /></button>}
+    {phone && <button type="button" title="Settings" onClick={() => { setTab("arrange"); setPanel(true); }}><Ico d={ICON.sliders} /></button>}
     {sels.length > 2 && <button type="button" title="Equal space up and down" onClick={() => lineUp("spread-y")}><Ico d={ICON.spreadY} /></button>}
     {selLayers.length > 1 && <button type="button" title={selLayers.every((l) => l.group && l.group === selLayers[0].group) ? "Ungroup (Ctrl+Shift+G)" : "Group (Ctrl+G)"} onClick={() => groupLayers(setInv, selLayers.map((l) => l.id), !selLayers.every((l) => l.group && l.group === selLayers[0].group))}><Ico d={ICON.group} /></button>}
     <button type="button" title="Delete or hide all" className="danger" onClick={() => { removeLayers(setInv, selLayers.map((l) => l.id)); sels.forEach((s) => s.kind === "mv" && setMove(setInv, s.key, { hide: true }, arMode)); setSels([]); }}><Ico d={ICON.x} /></button>
@@ -245,6 +275,7 @@ export default function Editor({ initial }: { initial: Invitation }) {
     {selLayer && <button type="button" title="Flip" onClick={() => lp({ flip: !selLayer.flip })}><Ico d={ICON.flip} /></button>}
     {selLayer && <button type="button" title={selLayer.lock ? "Unlock" : "Lock"} aria-pressed={!!selLayer.lock} onClick={() => lp({ lock: !selLayer.lock })}><Ico d={selLayer.lock ? ICON.lock : ICON.open} /></button>}
     {sel.kind === "mv" && <button type="button" title="Back to its place" onClick={() => setMove(setInv, sel.key, null, arMode)}><Ico d={ICON.reset} /></button>}
+    {phone && <button type="button" title="Settings" onClick={() => { setTab("arrange"); setPanel(true); }}><Ico d={ICON.sliders} /></button>}
     <button type="button" title={selLayer ? "Delete" : "Hide"} className="danger" onClick={() => { if (selLayer) { removeLayer(setInv, selLayer.id); setSel(null); } else if (sel.kind === "mv") setMove(setInv, sel.key, { hide: true }, arMode); }}><Ico d={selLayer ? ICON.x : ICON.eye} /></button>
   </>);
   const setBlock = (b: Block) => setInv((v) => ({ ...v, blocks: v.blocks.map((x) => (x.id === b.id ? b : x)) }));
@@ -398,13 +429,13 @@ export default function Editor({ initial }: { initial: Invitation }) {
   const title = [inv.details.nameA.en || inv.details.nameA.ar, inv.details.nameB.en || inv.details.nameB.ar].filter(Boolean).join(" & ") || event?.label.en || "Invitation";
 
   return (
-    <div className="studio">
+    <div className={`studio ${tall ? "is-tall" : ""}`}>
       {/* eslint-disable-next-line @next/next/no-page-custom-font */}
       <link rel="stylesheet" href={TEMPLATE_FONTS} />
       {tab === "fonts" && FONT_PARTS.map((href) => <link key={href} rel="stylesheet" href={href} />)}
       {(tab === "elements" || tab === "arrange") && <link rel="stylesheet" href={ELEMENT_FONTS} />}
       <header className="st-top">
-        <Link href="/admin" className="st-back" aria-label="All invitations">‹ Invitations</Link>
+        <Link href="/admin" className="st-back" aria-label="All invitations">‹ <span>Invitations</span></Link>
         <div className="st-title"><strong>{title}</strong><small>{event?.label.en}</small></div>
         <div className="st-tools">
           <button type="button" onClick={undo} disabled={!past.current.length && inv === snap.current} aria-label="Undo" title="Undo (Ctrl+Z)"><Icon><path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2" transform="translate(0 -3)" /></Icon></button>
@@ -427,6 +458,7 @@ export default function Editor({ initial }: { initial: Invitation }) {
       </nav>
 
       {panel && <aside className="st-panel">
+        <button type="button" className="st-grab" aria-label={tall ? "Make the panel smaller" : "Make the panel taller"} onClick={() => setTall((v) => !v)} />
         <div className="st-panel-head"><h1>{TITLES[tab]}</h1><button type="button" aria-label="Close panel" onClick={() => setPanel(false)}>×</button></div>
         {message && <p className="error" role="alert">{message}</p>}
 

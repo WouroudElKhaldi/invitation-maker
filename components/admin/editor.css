@@ -135,7 +135,7 @@
 .st-zoom button:hover { background: var(--st-tint); }
 .st-zoom .st-fit { width: 48px; font-size: 12.5px; }
 
-@media (max-width: 900px) {
+@media (min-width: 761px) and (max-width: 900px) {
   .studio { display: flex; flex-direction: column; height: auto; min-height: 100svh; overflow: visible; }
   .st-top { flex-wrap: wrap; padding-block: 8px; gap: 8px; }
   .st-title { display: none; }
@@ -281,3 +281,46 @@
 .sc-card td { padding: 7px 4px; border-top: 1px solid var(--a-line); vertical-align: top; }
 .sc-card td:first-child { width: 42%; }
 kbd { display: inline-block; padding: 2px 7px; border: 1px solid #d9cfe6; border-bottom-width: 2px; border-radius: 6px; background: #faf7fd; font: 600 12px/1.5 system-ui, sans-serif; }
+
+/* Phone: preview on top, tools in a bar at the bottom, panels as a sheet between them */
+.st-grab { display: none; }
+@media (max-width: 760px) {
+  .studio { display: grid; grid-template: auto minmax(0, 1fr) auto 62px / minmax(0, 1fr); grid-template-areas: "top" "stage" "panel" "rail"; height: 100svh; overflow: hidden; }
+  .st-top { grid-area: top; gap: 6px; padding: 6px 8px; flex-wrap: nowrap; min-width: 0; }
+  .st-back { padding: 6px 8px; font-size: 20px; line-height: 1; }
+  .st-back span, .st-title, .st-right .st-btn, .st-right .st-seg[aria-label="Preview size"] { display: none; }
+  .st-tools button { width: 34px; height: 34px; }
+  .st-save { font-size: 12px; margin-inline-start: 2px; }
+  .st-right { gap: 6px; margin-inline-start: auto; }
+  .st-seg button { padding: 5px 9px; }
+  .st-cta { padding: 7px 12px; font-size: 13px; }
+  .st-rail { grid-area: rail; flex-direction: row; gap: 2px; padding: 4px 6px; overflow-x: auto; overflow-y: hidden; }
+  .st-rail button { flex: none; width: 60px; padding: 6px 2px 4px; }
+  .st-rail button span { font-size: 10.5px; }
+  .st-panel { grid-area: panel; position: relative; z-index: 40; width: 100%; max-height: 46svh; padding: 0 14px 24px; border: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -12px 30px -8px rgb(40 20 70 / .28); }
+  .studio.is-tall .st-panel { max-height: calc(100svh - 190px); }
+  .st-grab { display: block; position: sticky; top: 0; z-index: 2; width: calc(100% + 28px); height: 22px; margin-inline: -14px; padding: 0; border: 0; background: #fff; cursor: pointer; }
+  .st-grab::before { content: ""; display: block; width: 42px; height: 5px; margin: 8px auto 0; border-radius: 3px; background: #d6cce3; }
+  .st-panel-head { margin-block: 2px 8px; }
+  .st-stage { grid-area: stage; grid-template-rows: minmax(0, 1fr); }
+  .st-foot { display: none; }
+  .st-canvas { padding: 0; background: #fff; }
+  .device.phone, .device.desktop { width: 100%; height: 100%; margin: 0; border: 0; border-radius: 0; box-shadow: none; zoom: 1 !important; }
+  .sc-card { width: calc(100vw - 24px); max-height: 80svh; overflow: auto; }
+}
+/* Fingers: bigger handles and buttons, and a selected element takes the drag instead of the page scrolling */
+@media (pointer: coarse) {
+  .sel-h { width: 24px; height: 24px; }
+  .sel-size { right: -18px; bottom: -18px; }
+  .sel-turn { width: 30px; height: 30px; top: -50px; }
+  .sel-turn::after { top: 28px; height: 16px; }
+  .sel-tools { max-width: calc(100% - 12px); overflow-x: auto; scrollbar-width: none; }
+  .sel-tools button { flex: none; min-width: 40px; height: 40px; }
+  .phone-scroll { touch-action: manipulation; }
+  .phone-scroll [data-picked] { touch-action: none; }
+}
+.st-panel .field select { width: 100%; font: inherit; color: inherit; padding: 8px 10px; border: 1px solid var(--a-line, #e2d8ee); border-radius: 7px; background: #fff; }
+/* Touch screens keep the last hover, so the rail only highlights the open tool there */
+@media (hover: none) {
+  .st-rail button:hover:not([aria-current]) { color: #c9bddb; background: none; }
+}

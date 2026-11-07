@@ -22,9 +22,12 @@ function env() {
 const local = env();
 export const login = { email: process.env.TEST_EMAIL || local.ADMIN_EMAIL, password: process.env.TEST_PASSWORD || local.ADMIN_PASSWORD };
 
-export async function start() {
+// { phone: true } gives a touch phone the size of an iPhone 14.
+export async function start({ phone = false } = {}) {
   const browser = await chromium.launch({ channel: "chrome" });
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+  const ctx = await browser.newContext(phone
+    ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, acceptDownloads: true }
+    : { viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => t.errors.push(e.message));
