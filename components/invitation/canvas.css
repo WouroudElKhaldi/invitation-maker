@@ -1,0 +1,22 @@
+/* Free elements and parts moved by hand. */
+.hero, .block { isolation: isolate; }
+.layers { position: absolute; inset: 0; pointer-events: none; }
+.ly { position: absolute; z-index: 5; }
+.hero .ly-back { z-index: 1; }
+.block .ly-back { z-index: -1; }
+.ly-hidden { display: none; }
+.ly-mask { width: 100%; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; }
+.ly-img { display: block; width: 100%; height: auto; user-select: none; }
+.ly-words { line-height: 1.15; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ly-words.caps { text-transform: uppercase; }
+.mv-wrap { position: absolute; inset: 0; pointer-events: none; }
+.hero-date { display: grid; justify-items: center; }
+/* Names placed on one line still move one by one. */
+.nl-inline .hero h1 span, .nl-inline .hero h1 em { display: inline-block; }
+
+/* In the editor everything can be picked up. */
+.is-editing .ly { pointer-events: auto; cursor: grab; }
+.is-editing [data-mv] { cursor: grab; }
+.is-editing .dc-layer .dc, .is-editing .dc-layer > span > *, .is-editing .dc-wreath { pointer-events: auto; }
+.is-editing .ly-hidden { display: block; opacity: .28 !important; outline: 1px dashed #9a7fc4; }
+.is-editing [data-mv]:hover, .is-editing .ly:hover { outline: 1px solid rgb(139 92 246 / .55); outline-offset: 2px; }

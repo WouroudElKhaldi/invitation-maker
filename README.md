@@ -1,0 +1,52 @@
+# Invitation Maker
+
+A private admin site for building Arabic, English or bilingual event invitations.
+Each invitation becomes its own page at `/i/<link-name>`.
+
+## Run it
+
+```
+npm run build
+npm start
+```
+
+Open http://localhost:3000. Admin sign in is at /login with `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `.env.local`. After the first sign in the account lives in `data/admin.json`; change it under Account, or reset it with `npm run reset-admin -- "new password"`.
+
+## Where things live
+
+- `lib/catalog.ts`: every option (events, palettes, fonts, styles, sections, labels). Add an entry to add an option.
+- `components/invitation/`: the guest page. `Ornaments.tsx` holds the SVG artwork.
+- `components/admin/Editor.tsx`: the builder.
+- `lib/store.ts`: saves to the local `data/` folder. Replace this file to move to an online database.
+
+## Decor and templates
+
+Decor art lives in `components/invitation/Decor.tsx` and is listed in `DECORS` in `lib/catalog.ts`. One-click looks are in `TEMPLATES`. The same art appears on the guest page, in the editor and in "Save as photo" (Share panel).
+
+Fine art flowers are in `public/art` and real materials in `public/textures`. Sources and licenses are listed in `public/art/CREDITS.md`.
+
+## Guests and replies
+
+- Turn on the RSVP section in the editor. New invitations include it. Set a last day to reply, and choose if the shared link can reply.
+- Open the guest list from the dashboard card (Guests) or from Share in the editor. Add guests one by one or paste a list: name, phone, seats, group.
+- Each guest gets a personal link at `/g/<invitation id>/<token>`. It shows their name, limits the seats, and keeps working if the invitation link name changes.
+- Send links with the WhatsApp button, copy them, or download a QR code. Export the list as a CSV file for Excel.
+- Guest lists live in `data/guests/`, one file per invitation, and are deleted with the invitation. `lib/guests.ts` is the file to replace with database calls.
+
+## PDF
+
+Under Share in the editor: a card as an A5 page for printing, or the whole invitation on one long page without the map and reply form.
+
+## Options
+
+Every style choice lives in `lib/options.ts` (palettes, fonts, openings, effects, scroll animations, section looks, backgrounds, dates, dividers, titles, buttons, monograms, frames, foils, art colour and motion). Each id needs a matching class in `components/invitation/options.css`. Sections are listed in `BLOCKS` and grouped for the Add menu in `BLOCK_GROUPS`, both in `lib/catalog.ts`. Each section can have its own look, animation, padding and text size.
+
+Pictures and PDFs are taken with animations at their end state (the `no-anim` class), so nothing is caught half-visible.
+
+## Free editing
+
+- **Arrange** (left bar): click anything on the page (names, the "&", headline, date, monogram, each corner of the art, section titles) and drag it. Drag the square corner to resize and the round arrow to turn (hold Shift for 15° steps), or use the turn buttons in the small toolbar. The outline turns with the element. Double-click any text (names, the invitation line, the line under the names, section titles, added text) to type on the page; its settings open on the left. Enter finishes, Shift+Enter adds a line, Escape cancels. Arrow keys move it a little (Shift for more), Delete hides it, Escape lets go. "Back to its place" undoes the move. Undo in the top bar works for all of it.
+- **Elements**: add text, engraved ornaments, fine-art flowers, lines and frames, or your own photo or PNG. They land in the middle of what is on screen, or in the part of the page you choose. Each one can be dragged, resized, turned, flipped, layered (Ctrl+D duplicates, `[` and `]` change the order), locked, put behind the text and coloured: metallic foils, any colour, two-colour gradients, or the page colours.
+- Positions are stored relative to the page width (`design.moves` and `design.layers`), so the guest page, the photo and the PDF match on every screen.
+- Code: `lib/canvas.ts` (paints, shapes, text presets), `components/invitation/Layers.tsx` (drawing), `components/admin/Arrange.tsx` (dragging and handles). The save route checks every value.
+- Ornaments are public-domain engravings from Wikimedia Commons, kept as masks in `public/orn` so they can take any colour. They are listed in `lib/ornaments.ts`; sources are in `public/orn/CREDITS.md`.
