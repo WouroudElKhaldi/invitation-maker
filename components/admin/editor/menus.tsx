@@ -8,7 +8,7 @@ import { ORNAMENTS, ORNAMENT_GROUPS } from "@/lib/ornaments";
 import { isDark, BG_STYLES, BLOCK_GROUPS, BUTTON_STYLES, DECOR_FILTERS, DECOR_MOTIONS, DIVIDERS, EXTRA_ARABIC_FONTS, EXTRA_ENGLISH_FONTS, FONT_GROUPS, HEADING_STYLES, HERO_ANIMS, HERO_POSITIONS, ITEM_BLOCKS, LINK_BLOCKS, MONOGRAM_STYLES, NAME_LAYOUTS, OPENING_MARKS, PALETTE_GROUPS, TEXT_ALIGNS, TEXT_BLOCKS, BLOCKS, FOILS, PAGE_TEXTURES, DATE_STYLES, DECORS, DECOR_GROUPS, DECOR_LAYOUTS, EFFECTS, EVENTS, FONTS, FRAMES, LABELS, MOTIFS, OPENINGS, PALETTES, SCROLLS, SECTION_STYLES, TEMPLATES, TEXTURES, THEMES, decorOf, hasTwoNames, newBlock, uid } from "@/lib/catalog";
 import { DecorArt, decorVars } from "@/components/invitation/Decor";
 
-export type Tab = "elements" | "arrange" | "templates" | "text" | "sections" | "decor" | "colors" | "fonts" | "background" | "motion" | "share";
+export type Tab = "elements" | "arrange" | "templates" | "text" | "sections" | "decor" | "colors" | "fonts" | "background" | "motion" | "versions" | "share";
 export const NAV: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: "elements", label: "Elements", icon: <><path d="M12 3c1 4 3 6 7 7-4 1-6 3-7 7-1-4-3-6-7-7 4-1 6-3 7-7z" /><path d="M18 15c.4 1.6 1.2 2.4 2.8 2.8-1.6.4-2.4 1.2-2.8 2.8-.4-1.6-1.2-2.4-2.8-2.8 1.6-.4 2.4-1.2 2.8-2.8z" /></> },
   { id: "arrange", label: "Arrange", icon: <path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" /> },
@@ -20,9 +20,10 @@ export const NAV: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: "fonts", label: "Fonts", icon: <path d="M4 19 10 5l6 14M6.5 14h7M16 19c0-3 5-3 5 0v-5" /> },
   { id: "background", label: "Page", icon: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M5 15l4-3 4 3 3-2 3 2" /></> },
   { id: "motion", label: "Motion", icon: <path d="M4 12c3-7 5-7 8 0s5 7 8 0" /> },
+  { id: "versions", label: "Versions", icon: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></> },
   { id: "share", label: "Share", icon: <><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="6" r="2.5" /><circle cx="18" cy="18" r="2.5" /><path d="m8.3 11 7.4-4M8.3 13l7.4 4" /></> },
 ];
-export const TITLES: Record<Tab, string> = { elements: "Add elements", arrange: "Arrange", templates: "Templates", text: "Text and details", sections: "Sections", decor: "Decor", colors: "Colors", fonts: "Fonts", background: "Page style", motion: "Opening and motion", share: "Publish and share" };
+export const TITLES: Record<Tab, string> = { elements: "Add elements", arrange: "Arrange", templates: "Templates", text: "Text and details", sections: "Sections", decor: "Decor", colors: "Colors", fonts: "Fonts", background: "Page style", motion: "Opening and motion", versions: "Versions", share: "Publish and share" };
 export const Icon = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>;
 export const fontHref = (list: string[]) => `https://fonts.googleapis.com/css2?${list.map((f) => `family=${encodeURIComponent(f).replaceAll("%20", "+")}`).join("&")}&display=swap`;
 export const TEMPLATE_FONTS = fontHref([...new Set(TEMPLATES.map((t) => (FONTS.find((f) => f.id === t.font) ?? FONTS[0]).headEn))]);

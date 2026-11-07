@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import { deleteInvitation, getInvitation, listInvitations, listRequests, saveInvitation } from "@/lib/store";
 import { deleteGuests, listGuests } from "@/lib/guests";
 import { deletePreview } from "@/lib/preview";
+import { deleteVersions } from "@/lib/versions";
 import { EVENTS, uid } from "@/lib/catalog";
 import AdminNav from "@/components/admin/AdminNav";
 import Dashboard, { type Card } from "@/components/admin/Dashboard";
@@ -27,6 +28,7 @@ export default async function Admin() {
     await deleteInvitation(id);
     await deleteGuests(id);
     await deletePreview(id);
+    await deleteVersions(id);
     revalidatePath("/admin");
   }
   async function duplicate(form: FormData) {

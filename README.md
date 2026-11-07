@@ -39,9 +39,24 @@ Fine art flowers are in `public/art` and real materials in `public/textures`. So
 - **Link preview**: opening Share on a published invitation makes the picture that WhatsApp, Messages and Facebook show with the link: the main screen in the guests' first language, 1200 x 630. It is only made again after the design or wording changed. It lives in `data/previews` and is served at `/og/<invitation id>`; until one exists a plain card with the names and colours stands in.
 - **Less motion**: when a guest's phone is set to reduce motion, the opening, effects, moving flowers and scroll animations are switched off and every section simply shows.
 
-## PDF
+## Files to send and print (Share)
 
-Under Share in the editor: a card as an A5 page for printing, or the whole invitation on one long page without the map and reply form.
+- **Photo**: the main screen as a PNG, 1260 x 2625.
+- **Story picture**: 1080 x 1920 for Instagram and WhatsApp stories; the sides take the page's own colour.
+- **Video**: the opening, then a slow scroll through the whole invitation, as an MP4 (WebM in browsers that cannot make MP4). Chrome or Edge asks to share the tab: choose this tab and keep it open until the download starts.
+- **Print cards**: 300 dpi PDFs with 3 mm bleed, crop marks and the trim and bleed boxes set, ready for a print shop. The tall card (DL, 99 x 210 mm) has the shape of the main screen; the A5 card puts it on the page colour with softly faded edges.
+- **Whole invitation**: every section on one long PDF page, without the map and reply form.
+- Code: `components/admin/editor/compose.ts`.
+
+## Element library
+
+- **Shapes** now also include wax seals, a rosette seal, a laurel wreath, oval crest, shield and cartouche, a ribbon bow, curved banner and corner sash, lace edge, doily and lace corner, pearl, cut-corner and dotted frames, and corner pieces. They are vector masks in `lib/library.ts`, so they take any colour.
+- **Sets** add several elements at once, grouped: a wax or rosette seal with the couple's initials, a laurel monogram, a cartouche or banner with the names, lace top and bottom, four corners.
+- **Mine**: select one or more elements and choose "Save as my element". It is kept in `data/library.json` with a small picture and can be added to any invitation.
+
+## Versions
+
+The Versions tab saves the invitation as it is under a name (the last 50 are kept, in `data/versions`). Compare shows the version and the invitation now side by side, scrolling together, with a list of what changed. "Go back" first saves the current state as a version, and Undo also brings it back.
 
 ## Options
 

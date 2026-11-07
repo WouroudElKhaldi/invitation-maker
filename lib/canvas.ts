@@ -1,4 +1,5 @@
 // Free elements on the page: what can be placed, and how it is painted.
+import { LIBRARY_SHAPES } from "./library";
 import type { CSSProperties } from "react";
 import type { Design, Lang, Layer, Move, Paint } from "./types";
 
@@ -70,7 +71,8 @@ export function moveStyle(m?: Move): CSSProperties {
 // Vector shapes, drawn in black and used as a mask, so any paint fills them.
 const svg = (w: number, h: number, body: string) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${w} ${h}'>${body}</svg>`)}")`;
 const S = "fill='none' stroke='#000'";
-export const SHAPES: { id: string; label: string; ratio: number; mask: string; group: string }[] = [
+// w: the width it starts at, when it is not the usual one for its group.
+export const SHAPES: { id: string; label: string; ratio: number; mask: string; group: string; w?: number }[] = [
   { id: "line", label: "Fine line", group: "Lines", ratio: 60, mask: svg(600, 10, "<rect y='4' width='600' height='2'/>") },
   { id: "line-double", label: "Double line", group: "Lines", ratio: 40, mask: svg(600, 15, "<rect y='2' width='600' height='2'/><rect y='11' width='600' height='2'/>") },
   { id: "line-thick-thin", label: "Thick and thin", group: "Lines", ratio: 40, mask: svg(600, 15, "<rect y='1' width='600' height='5'/><rect y='11' width='600' height='1.5'/>") },
@@ -98,6 +100,7 @@ export const SHAPES: { id: string; label: string; ratio: number; mask: string; g
   { id: "heart-line", label: "Heart outline", group: "Small", ratio: 1.1, mask: svg(110, 100, `<path d='M55 96S3 61 3 29C3 6 34-4 55 22 76-4 107 6 107 29 107 61 55 96 55 96Z' ${S} stroke-width='3'/>`) },
   { id: "sparkle", label: "Sparkle", group: "Small", ratio: 1, mask: svg(100, 100, "<path d='M50 0C54 38 62 46 100 50 62 54 54 62 50 100 46 62 38 54 0 50 38 46 46 38 50 0Z'/>") },
   { id: "dot", label: "Dot", group: "Small", ratio: 1, mask: svg(100, 100, "<circle cx='50' cy='50' r='50'/>") },
+  ...LIBRARY_SHAPES,
 ];
 
 // Ready text styles to start from. Every one can be changed afterwards.

@@ -15,6 +15,10 @@ import "./editor.css";
 import { Bi, Choice, Upload, Pick, Slider, OptionalColor, PaintPicker, Ico, ICON, PART_NAMES, layerName, el } from "./editor/fields";
 import { BlockForm } from "./editor/BlockForm";
 import { download, onBackdrop, printPdf, toBlob } from "./editor/compose";
+import { SETS, type SetPart } from "@/lib/library";
+import type { MyElement } from "@/lib/myLibrary";
+import type { Version } from "@/lib/versions";
+import { differences } from "./editor/differences";
 import { NAV, TITLES, Icon, TEMPLATE_FONTS, ELEMENT_FONTS, FONT_PARTS, ENGLISH_CHOICES, ARABIC_CHOICES, DARK_TEXTURES, FRESH, TemplateTile, type Tab } from "./editor/menus";
 
 export default function Editor({ initial }: { initial: Invitation }) {
@@ -152,7 +156,9 @@ export default function Editor({ initial }: { initial: Invitation }) {
   const partName = (key: string) => PART_NAMES[key] ?? (key.endsWith(".title") ? `${BLOCKS[inv.blocks.find((b) => b.id === key.split(".")[0])?.type ?? "custom"].label} title` : key);
   const blockName = (id: string) => (id === heroId ? "Main screen" : BLOCKS[inv.blocks.find((b) => b.id === id)?.type ?? "custom"].label);
   // New elements go to the middle of what is on screen, in the chosen part of the page.
-  const addLayer = (l: Omit<Layer, "id" | "block" | "x" | "y">) => {
+  const addLayer = (l: Omit<Layer, "id" | "block" | "x" | "y">) => addSet([{ ...l, dx: 0, dy: 0 }]);
+  // Adds one element, or several placed together and grouped (sets and "My elements").
+  const addSet = (parts: SetPart[]) => {
     const root = screen.current;
     let block = target && inv.blocks.some((b) => b.id === target && b.enabled) ? target : "";
     if (!block && root) {
@@ -169,10 +175,107 @@ export default function Editor({ initial }: { initial: Invitation }) {
       y = Math.round((mid - br.top) / unit);
       if (!blockEl.getBoundingClientRect().height) y = 20;
     }
-    const id = newId();
-    setInv((v) => ({ ...v, design: { ...v.design, layers: [...(v.design.layers ?? []), { ...l, id, block, x: 50, y } as Layer] } }));
-    setSel({ kind: "ly", id }); setTarget(block); setTab("arrange"); setPanel(true);
+    const group = parts.length > 1 ? newId() : undefined;
+    const made = parts.map(({ dx, dy, ...l }) => ({ ...structuredClone(l), ...(l.text ? { text: fillNames(l.text) } : {}), id: newId(), block, x: Math.round((50 + dx) * 100) / 100, y: Math.round((y + dy) * 100) / 100, group }) as Layer);
+    setInv((v) => ({ ...v, design: { ...v.design, layers: [...(v.design.layers ?? []), ...made] } }));
+    setSels(made.map((m) => ({ kind: "ly", id: m.id }))); setTarget(block); setTab("arrange"); setPanel(true);
   };
+
+  // Versions: named copies of the invitation to go back to or compare with.
+  const [versions, setVersions] = useState<Version[] | null>(null);
+  const [comparing, setComparing] = useState<Version | null>(null);
+  const saveState = useRef(state);
+  saveState.current = state;
+  useEffect(() => {
+    if (tab !== "versions" || versions) return;
+    fetch(`/api/invitations/${inv.id}/versions`).then((r) => (r.ok ? r.json() : [])).then(setVersions).catch(() => setVersions([]));
+  }, [tab, versions, inv.id]);
+  const saveVersion = async (name: string) => {
+    // A version copies the invitation as saved, so the latest edits are saved first.
+    for (let i = 0; i < 40 && saveState.current !== "saved"; i++) await new Promise((r) => setTimeout(r, 250));
+    if (saveState.current !== "saved") { say("Wait until it says Saved, then try again."); return null; }
+    let thumb = "";
+    const hero = screen.current?.querySelector<HTMLElement>(".hero");
+    if (hero) await capture(hero, async () => {
+      const { toJpeg } = await import("html-to-image");
+      thumb = await toJpeg(hero, { pixelRatio: .4, quality: .8, backgroundColor: inv.design.palette.bg, cacheBust: true });
+    });
+    const r = await fetch(`/api/invitations/${inv.id}/versions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, thumb: thumb.length < 150_000 ? thumb : "" }) });
+    const v = await r.json().catch(() => ({}));
+    if (!r.ok) { say(v.error || "The version could not be saved."); return null; }
+    setVersions((all) => [v, ...(all ?? [])]);
+    return v as Version;
+  };
+  const restoreVersion = async (v: Version) => {
+    if (!window.confirm(`Go back to "${v.name}"? The invitation as it is now is saved as a version first.`)) return;
+    if (!(await saveVersion(`Before going back to ${v.name}`.slice(0, 60)))) return;
+    setInv((cur) => ({ ...cur, ...structuredClone(v.snap) }));
+    setSels([]); setComparing(null);
+    say(`Back to "${v.name}". Undo brings the newer one back.`);
+  };
+  const removeVersion = async (v: Version) => {
+    if (!window.confirm(`Delete the version "${v.name}"?`)) return;
+    await fetch(`/api/invitations/${inv.id}/versions?v=${v.id}`, { method: "DELETE" });
+    setVersions((all) => (all ?? []).filter((x) => x.id !== v.id));
+  };
+  // The two pages in the comparison scroll together.
+  const syncing = useRef(false);
+  const syncScroll = (from: HTMLDivElement) => {
+    if (syncing.current) { syncing.current = false; return; }
+    const other = from.closest(".vc-panes")?.querySelectorAll<HTMLDivElement>(".vc-scroll");
+    other?.forEach((o) => {
+      if (o === from) return;
+      syncing.current = true;
+      o.scrollTop = (from.scrollTop / Math.max(1, from.scrollHeight - from.clientHeight)) * (o.scrollHeight - o.clientHeight);
+    });
+  };
+
+  // My elements: saved from a selection, kept on the server for every invitation.
+  const [mine, setMine] = useState<MyElement[] | null>(null);
+  const [naming, setNaming] = useState<string | null>(null);
+  useEffect(() => {
+    if (tab !== "elements" || mine) return;
+    fetch("/api/library").then((r) => (r.ok ? r.json() : [])).then(setMine).catch(() => setMine([]));
+  }, [tab, mine]);
+  const saveMine = async (name: string) => {
+    const list = sels.flatMap((s) => (s.kind === "ly" ? (inv.design.layers ?? []).filter((l) => l.id === s.id) : []));
+    if (!list.length) return;
+    const xs = list.map((l) => l.x), ys = list.map((l) => l.y);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const parts = list.map(({ id: _id, block: _block, x, y, group: _group, lock: _lock, hide: _hide, ar: _ar, ...rest }) => ({ ...rest, dx: Math.round((x - cx) * 100) / 100, dy: Math.round((y - cy) * 100) / 100 }));
+    // A small picture: the part of the page around the selection.
+    let thumb = "";
+    const ids = list.map((l) => l.id);
+    const blockEl = screen.current?.querySelector<HTMLElement>(`[data-block="${list[0].block}"]`);
+    if (blockEl) await capture(blockEl, async () => {
+      const br = blockEl.getBoundingClientRect();
+      const rs = ids.map((id) => screen.current?.querySelector(`[data-ly="${id}"]`)?.getBoundingClientRect()).filter((r): r is DOMRect => !!r);
+      if (!rs.length) return;
+      const u = { l: Math.min(...rs.map((r) => r.left)) - 6, t: Math.min(...rs.map((r) => r.top)) - 6, r: Math.max(...rs.map((r) => r.right)) + 6, b: Math.max(...rs.map((r) => r.bottom)) + 6 };
+      const { toCanvas } = await import("html-to-image");
+      const shot = await toCanvas(blockEl, { pixelRatio: 1, backgroundColor: inv.design.palette.bg, cacheBust: true });
+      const k = shot.width / br.width, w = (u.r - u.l) * k, h = (u.b - u.t) * k, fit = Math.min(1, 180 / Math.max(w, h));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(w * fit)); c.height = Math.max(1, Math.round(h * fit));
+      c.getContext("2d")!.drawImage(shot, (u.l - br.left) * k, (u.t - br.top) * k, w, h, 0, 0, c.width, c.height);
+      thumb = c.toDataURL("image/png");
+    });
+    const r = await fetch("/api/library", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, thumb: thumb.length < 200_000 ? thumb : "", parts }) });
+    const saved = await r.json().catch(() => ({}));
+    if (!r.ok) { say(saved.error || "It could not be saved."); return; }
+    setMine((m) => [saved, ...(m ?? [])]);
+    setNaming(null);
+    say("Saved in Elements, under Mine.");
+  };
+  const removeMineItem = async (id: string) => {
+    if (!window.confirm("Remove this element from My elements? Invitations that use it keep it.")) return;
+    await fetch(`/api/library?id=${id}`, { method: "DELETE" });
+    setMine((m) => (m ?? []).filter((e) => e.id !== id));
+  };
+  const saveMineForm = <form className="mine-form" onSubmit={(e) => { e.preventDefault(); const v = String(new FormData(e.currentTarget).get("name") ?? "").trim(); if (v) void saveMine(v); }}>
+    <input name="name" autoFocus maxLength={60} placeholder="Name, e.g. Lilac seal" aria-label="Name of the element" defaultValue={naming ?? ""} />
+    <button type="submit" className="primary">Save</button><button type="button" className="link" onClick={() => setNaming(null)}>Cancel</button>
+  </form>;
   // Text presets show this invitation's own names.
   const fillNames = (t: L): L => {
     const nm = inv.details, ini = (s: string) => s.trim().charAt(0).toUpperCase();
@@ -573,10 +676,20 @@ export default function Editor({ initial }: { initial: Invitation }) {
             {inv.blocks.filter((b) => b.enabled).map((b) => <option key={b.id} value={b.id}>{blockName(b.id)}</option>)}
           </select></label>
           <input className="st-search" type="search" value={search} placeholder="Search frames, roses, lines…" aria-label="Search elements" onChange={(e) => setSearch(e.target.value)} />
-          <div className="st-pills" role="group" aria-label="Element type">{["All", "Text", "Ornaments", "Flowers", "Shapes", "Photo"].map((g) => <button key={g} type="button" aria-pressed={group === g} onClick={() => setGroup(g)}>{g}</button>)}</div>
+          <div className="st-pills" role="group" aria-label="Element type">{["All", "Text", "Sets", "Ornaments", "Flowers", "Shapes", "Mine", "Photo"].map((g) => <button key={g} type="button" aria-pressed={group === g} onClick={() => setGroup(g)}>{g}</button>)}</div>
           {(group === "All" || group === "Text") && <div className="field"><span>Text</span><div className="el-text">
             {TEXT_STYLES.filter((t) => !words || t.label.toLowerCase().includes(words)).map((t) => <button key={t.id} type="button" onClick={() => addLayer({ kind: "text", text: fillNames(t.text), font: t.font, size: t.size, weight: t.weight, italic: t.italic, spacing: t.spacing, caps: t.caps, paint: { ...t.paint }, w: 84 })}>
               <span style={{ fontFamily: `"${t.font}", serif`, fontStyle: t.italic ? "italic" : "normal", letterSpacing: t.spacing ? `${t.spacing / 100}em` : undefined, textTransform: t.caps ? "uppercase" : "none" }}>{t.text[shownLang] || t.text.en}</span><small>{t.label}</small></button>)}
+          </div></div>}
+          {(group === "All" || group === "Mine") && <div className="field"><span>My elements</span>
+            {mine === null ? <small>Loading…</small> : !mine.length ? <small>Select one or more elements on the page and choose "Save as my element". They are kept here for every invitation.</small>
+              : <div className="mine-grid">{mine.filter((m) => !words || m.name.toLowerCase().includes(words)).map((m) => <div key={m.id} className="mine-tile">
+                <button type="button" title={m.name} onClick={() => addSet(m.parts)}>{m.thumb ? <img src={m.thumb} alt="" /> : <i />}<small>{m.name}</small></button>
+                <button type="button" className="mine-x" aria-label={`Remove ${m.name}`} title="Remove" onClick={() => removeMineItem(m.id)}>×</button>
+              </div>)}</div>}</div>}
+          {(group === "All" || group === "Sets") && <div className="field"><span>Ready-made sets</span><div className="el-grid el-sets">
+            {SETS.filter((x) => !words || x.label.toLowerCase().includes(words)).map((x) => { const sh = SHAPES.find((s) => s.id === x.preview); return <button key={x.id} type="button" title={x.label} onClick={() => addSet(x.parts)}>
+              <i className="el-mask" style={{ WebkitMaskImage: sh?.mask, maskImage: sh?.mask, background: "#8e6bb8" }} /><small>{x.label}</small></button>; })}
           </div></div>}
           {(group === "All" || group === "Ornaments") && ORNAMENT_GROUPS.map((g) => {
             const list = ORNAMENTS.filter((o) => o.group === g && (!words || `${o.label} ${g}`.toLowerCase().includes(words)));
@@ -590,7 +703,7 @@ export default function Editor({ initial }: { initial: Invitation }) {
           {(group === "All" || group === "Shapes") && [...new Set(SHAPES.map((x) => x.group))].map((g) => {
             const list = SHAPES.filter((x) => x.group === g && (!words || `${x.label} ${g}`.toLowerCase().includes(words)));
             return list.length ? <div className="field" key={g}><span>{g}</span><div className="el-grid">
-              {list.map((x) => <button key={x.id} type="button" title={x.label} onClick={() => addLayer({ kind: "shape", ref: x.id, w: g === "Lines" ? 70 : g === "Frames" ? (x.ratio > 1.5 ? 70 : 82) : g === "Circles" ? 46 : 9, paint: { mode: "foil", foil: "gold" } })}>
+              {list.map((x) => <button key={x.id} type="button" title={x.label} onClick={() => addLayer({ kind: "shape", ref: x.id, w: x.w ?? (g === "Lines" ? 70 : g === "Frames" ? (x.ratio > 1.5 ? 70 : 82) : g === "Circles" ? 46 : 9), paint: g === "Seals" ? { mode: "solid", color: "#8e6bb8" } : ["Crests", "Ribbons", "Lace", "Corners"].includes(g) ? { mode: "accent" } : { mode: "foil", foil: "gold" }, ...(g === "Seals" ? { shadow: true } : {}) })}>
                 <i className="el-mask" style={{ WebkitMaskImage: x.mask, maskImage: x.mask, background: PAINT_FOILS[0].css }} /></button>)}
             </div></div> : null;
           })}
@@ -649,6 +762,7 @@ export default function Editor({ initial }: { initial: Invitation }) {
               <button type="button" className="ghost" onClick={() => setSels(duplicateMany(setInv, selLayers.map((l) => l.id)).map((id) => ({ kind: "ly", id }) as Item))}>Duplicate</button>
             </div>}
             {selLayers.length > 0 && hasStyle() && <button type="button" className="ghost" onClick={() => pasteStyle(setInv, selLayers.map((l) => l.id))}>Paste style on all</button>}
+            {selLayers.length > 0 && (naming !== null ? saveMineForm : <button type="button" className="ghost" onClick={() => setNaming("")}>Save as my element</button>)}
             <div className="btn-line">
               <button type="button" className="link danger" onClick={() => { removeLayers(setInv, selLayers.map((l) => l.id)); sels.forEach((s) => s.kind === "mv" && setMove(setInv, s.key, { hide: true }, arMode)); setSels([]); }}>Delete added, hide the rest</button>
             </div>
@@ -710,6 +824,7 @@ export default function Editor({ initial }: { initial: Invitation }) {
               {hasStyle() && <button type="button" className="ghost" onClick={() => pasteStyle(setInv, [selLayer.id])}>Paste style</button>}
               {selLayer.group && <button type="button" className="ghost" onClick={() => groupLayers(setInv, (inv.design.layers ?? []).filter((l) => l.group === selLayer.group).map((l) => l.id), false)}>Ungroup</button>}
             </div>
+            {naming !== null ? saveMineForm : <button type="button" className="ghost" onClick={() => setNaming(selLayer.name ?? "")}>Save as my element</button>}
             <div className="field"><span>Line up on the page</span><div className="align-row">{ALIGN.map(([how, title, d]) => <button key={how} type="button" className="ghost" title={title} aria-label={title} onClick={() => lineUp(how)}><Ico d={d} /></button>)}</div></div>
             <label className="field"><span>Part of the page</span><select value={selLayer.block} onChange={(e) => lp({ block: e.target.value, y: 30 })}>{inv.blocks.filter((b) => b.enabled).map((b) => <option key={b.id} value={b.id}>{blockName(b.id)}</option>)}</select></label>
             <div className="btn-line">
@@ -882,6 +997,20 @@ export default function Editor({ initial }: { initial: Invitation }) {
           {inv.design.music && <small>Music starts when guests tap the opening. Without an opening, guests press the music button. Use music you have the rights to.</small>}
         </div>}
 
+        {tab === "versions" && <div className="stack">
+          <small>Save the invitation as it is now under a name, to compare with it or go back to it later. The last 50 are kept.</small>
+          <form className="mine-form" onSubmit={async (e) => { e.preventDefault(); const f = e.currentTarget; const v = String(new FormData(f).get("name") ?? "").trim(); if (v && await saveVersion(v)) { f.reset(); say("Version saved."); } }}>
+            <input name="name" maxLength={60} placeholder="Name, e.g. First draft" aria-label="Version name" />
+            <button type="submit" className="primary">Save version</button>
+          </form>
+          {versions === null ? <small>Loading…</small> : !versions.length ? <small>No versions yet.</small>
+            : <ul className="ver-list">{versions.map((v) => <li key={v.id} className="ver-row">
+              {v.thumb ? <img src={v.thumb} alt="" /> : <i />}
+              <div><strong>{v.name}</strong><small>{new Date(v.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small>
+                <div className="btn-line"><button type="button" className="ghost" onClick={() => setComparing(v)}>Compare</button><button type="button" className="ghost" onClick={() => restoreVersion(v)}>Go back</button><button type="button" className="link danger" onClick={() => removeVersion(v)}>Delete</button></div></div>
+            </li>)}</ul>}
+        </div>}
+
         {tab === "share" && <div className="stack">
           <div className="field"><span>Photo invitation</span><small>Saves the main screen as a high quality picture, in the language shown in the preview, ready to send on WhatsApp or Instagram.</small>
             <button type="button" className="primary" onClick={savePhoto}>Save as photo</button>
@@ -918,6 +1047,22 @@ export default function Editor({ initial }: { initial: Invitation }) {
           {typing && typed && <InlineEdit key={typing.key} canvas={canvas} el={typing.el} value={typed.value} rtl={shownLang === "ar"} multiline={typed.multiline} onChange={typed.set} onDone={() => setTyping(null)} />}
           {!typing && (tab === "arrange" || sel) ? <SelectionBox screen={screen} canvas={canvas} sels={sels} start={arrange.start} guides={arrange.guides} readout={arrange.readout} tools={tools} /> : null}
           {flash && <div className="st-flash" role="status">{flash}</div>}
+          {comparing && (() => {
+            const diffs = differences(comparing.snap, inv);
+            return <div className="vc-modal" role="dialog" aria-modal="true" aria-label="Compare versions">
+              <div className="vc-head">
+                <div><strong>{comparing.name}</strong> <small>compared with the invitation now</small></div>
+                <ul className="vc-diff">{diffs.length ? diffs.map((d) => <li key={d}>{d}</li>) : <li>No differences</li>}</ul>
+                <div className="btn-line"><button type="button" className="primary" onClick={() => restoreVersion(comparing)}>Go back to this version</button><button type="button" className="ghost" onClick={() => setComparing(null)}>Close</button></div>
+              </div>
+              <div className="vc-panes">
+                {[["vc-then", comparing.name, { ...inv, ...comparing.snap }], ["vc-now", "Now", inv]].map(([key, label, page]) => <figure key={key as string} className={key as string}>
+                  <figcaption>{label as string}</figcaption>
+                  <div className="device phone"><div className="vc-scroll" onScroll={(e) => syncScroll(e.currentTarget)}><InvitationView inv={page as Invitation} initialLang={shownLang} preview /></div></div>
+                </figure>)}
+              </div>
+            </div>;
+          })()}
           {help && <div className="sc-modal" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" onClick={() => setHelp(false)}>
             <div className="sc-card" onClick={(e) => e.stopPropagation()}>
               <div className="sc-head"><h2>Shortcuts</h2><button type="button" aria-label="Close" onClick={() => setHelp(false)}>×</button></div>

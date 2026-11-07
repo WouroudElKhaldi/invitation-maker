@@ -145,7 +145,7 @@ console.log('text layer', JSON.stringify(txt));
 step = 'export';
 await p.keyboard.press('Escape');
 await tab('Share');
-for (const [btn, name] of [['Save as photo', 'photo.png'], ['Card for printing', 'card.pdf']]) {
+for (const [btn, name] of [['Save as photo', 'photo.png'], ['Print card, tall', 'card.pdf']]) {
   const dl = p.waitForEvent('download', { timeout: 60000 });
   await p.click(`button:has-text("${btn}")`);
   const f = await dl; await f.saveAs(`${out}/editor-${name}`);
