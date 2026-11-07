@@ -247,3 +247,37 @@
 .sel-turn::after { top: 20px; height: 14px; }
 .sel-turn svg { pointer-events: none; }
 .inline-edit { position: absolute; z-index: 32; translate: -50% -50%; padding: 2px 6px; text-align: center; white-space: pre-wrap; outline: 1.5px solid #8b5cf6; outline-offset: 2px; background: rgb(255 255 255 / .55); border-radius: 3px; cursor: text; caret-color: #7c4ddb; max-width: 90%; }
+
+/* Several selected, readout and smart guides */
+.sel-many > span { position: absolute; display: none; pointer-events: none; outline: 1px solid rgb(139 92 246 / .7); z-index: 30; }
+.sel-box.is-many { outline-style: dashed; }
+.sel-read { padding: 6px 10px; color: #fff; font: 600 12px/1.5 system-ui, sans-serif; white-space: nowrap; }
+
+/* Layers list */
+.layer-list, .layer-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.layer-block { display: block; margin: 8px 0 4px; font-size: 12px; font-weight: 600; color: var(--a-muted); text-transform: uppercase; letter-spacing: .06em; }
+.layer-row { display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 2px; background: #fff; border: 1px solid var(--a-line); border-radius: 8px; }
+.layer-row.on { border-color: #8b5cf6; background: #f5f0ff; }
+.layer-row.is-hidden .layer-name { opacity: .45; }
+.layer-row .grip { width: 14px; flex: none; color: #b9aecb; font-size: 12px; letter-spacing: -2px; cursor: grab; text-align: center; }
+.layer-row .layer-name { flex: 1; min-width: 0; display: flex; gap: 6px; align-items: center; padding: 5px 4px; background: none; border: 0; text-align: start; font-size: 13.5px; cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--a-ink); }
+.layer-row .layer-name em { font-style: normal; font-size: 11px; color: var(--a-muted); }
+.layer-row input { flex: 1; padding: 4px 6px; font-size: 13.5px; }
+.layer-row .icon { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border: 0; background: none; border-radius: 6px; color: #7d7190; cursor: pointer; }
+.layer-row .icon:hover { background: var(--a-soft); color: var(--a-ink); }
+.layer-row .icon[aria-pressed="true"] { color: var(--a-brand); }
+.align-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.align-row .ghost { padding: 6px 8px; display: grid; place-items: center; }
+.hint { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--a-soft); font-size: 13px; }
+
+/* Messages and the shortcuts sheet */
+.st-flash { position: absolute; left: 50%; bottom: 18px; translate: -50% 0; z-index: 40; padding: 8px 14px; border-radius: 10px; background: #2a2236; color: #fff; font-size: 13.5px; box-shadow: 0 8px 20px rgb(30 15 50 / .3); }
+.sc-modal { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgb(30 20 45 / .45); padding: 16px; }
+.sc-card { width: min(560px, 100%); max-height: 86vh; overflow: auto; background: #fff; border-radius: 16px; padding: 18px 22px 22px; box-shadow: 0 30px 70px rgb(30 15 50 / .35); }
+.sc-head { display: flex; justify-content: space-between; align-items: center; }
+.sc-head h2 { margin: 0; font-size: 18px; color: var(--a-ink); }
+.sc-head button { border: 0; background: none; font-size: 24px; cursor: pointer; color: var(--a-muted); }
+.sc-card table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+.sc-card td { padding: 7px 4px; border-top: 1px solid var(--a-line); vertical-align: top; }
+.sc-card td:first-child { width: 42%; }
+kbd { display: inline-block; padding: 2px 7px; border: 1px solid #d9cfe6; border-bottom-width: 2px; border-radius: 6px; background: #faf7fd; font: 600 12px/1.5 system-ui, sans-serif; }

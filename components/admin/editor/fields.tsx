@@ -105,7 +105,8 @@ export function Pick({ label, value, options, onChange }: { label: string; value
 
 export const Ico = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 export const ICON = {
-  copy: "M9 9h10v10H9zM5 15V5h10", left: "M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4", right: "M20 12a8 8 0 1 1-2.4-5.7M20 4v4h-4", up: "M12 19V5M6 11l6-6 6 6", down: "M12 5v14M6 13l6 6 6-6", flip: "M12 3v18M8 7l-5 5 5 5M16 7l5 5-5 5",
+  copy: "M9 9h10v10H9zM5 15V5h10", alignL: "M4 4v16M8 8h12M8 16h7", alignC: "M12 4v16M6 8h12M8 16h8", alignR: "M20 4v16M4 8h12M9 16h7", alignT: "M4 4h16M8 8v12M16 8v7", alignM: "M4 12h16M8 6v12M16 8v8", alignB: "M4 20h16M8 4v12M16 9v7",
+  spreadX: "M4 4v16M20 4v16M10 8h4v8h-4z", spreadY: "M4 4h16M4 20h16M8 10h8v4H8z", group: "M3 3h8v8H3zM13 13h8v8h-8zM11 7h3a3 3 0 0 1 3 3v3", pen: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4", eyeOff: "M3 3l18 18M10.6 6.1A9.7 9.7 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.2 3.8M6.6 6.6A17 17 0 0 0 2 12s3.5 6 10 6a9.4 9.4 0 0 0 4.3-1", left: "M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4", right: "M20 12a8 8 0 1 1-2.4-5.7M20 4v4h-4", up: "M12 19V5M6 11l6-6 6 6", down: "M12 5v14M6 13l6 6 6-6", flip: "M12 3v18M8 7l-5 5 5 5M16 7l5 5-5 5",
   lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3", open: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 6.8-1.2", reset: "M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4", x: "M6 6l12 12M18 6L6 18", eye: "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z",
 };
 // Any color: metallic foils, a free color, two-color gradients or the page colors.

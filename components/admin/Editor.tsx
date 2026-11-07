@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { Block, BlockData, Invitation, L, Lang, Languages, Layer, Paint } from "@/lib/types";
 import { PAINT_FOILS, PAINT_MODES, SHAPES, TEXT_STYLES, paintCss } from "@/lib/canvas";
 import { ORNAMENTS, ORNAMENT_GROUPS } from "@/lib/ornaments";
-import { InlineEdit, SelectionBox, duplicate, newId, removeLayer, restack, setLayer, setMove, useArrange, type Sel } from "./Arrange";
+import { InlineEdit, SelectionBox, align, copyStyle, duplicate, duplicateMany, groupLayers, hasStyle, moveBefore, newId, pasteStyle, readMove, readPos, removeLayer, removeLayers, restack, same, setLayer, setMove, setPos, useArrange, type Item, type Sel } from "./Arrange";
 import { isDark, BG_STYLES, BLOCK_GROUPS, BUTTON_STYLES, DECOR_FILTERS, DECOR_MOTIONS, DIVIDERS, EXTRA_ARABIC_FONTS, EXTRA_ENGLISH_FONTS, FONT_GROUPS, HEADING_STYLES, HERO_ANIMS, HERO_POSITIONS, ITEM_BLOCKS, LINK_BLOCKS, MONOGRAM_STYLES, NAME_LAYOUTS, OPENING_MARKS, PALETTE_GROUPS, TEXT_ALIGNS, TEXT_BLOCKS, BLOCKS, FOILS, PAGE_TEXTURES, DATE_STYLES, DECORS, DECOR_GROUPS, DECOR_LAYOUTS, EFFECTS, EVENTS, FONTS, FRAMES, LABELS, MOTIFS, OPENINGS, PALETTES, SCROLLS, SECTION_STYLES, TEMPLATES, TEXTURES, THEMES, decorOf, hasTwoNames, newBlock, uid } from "@/lib/catalog";
 import InvitationView from "@/components/invitation/InvitationView";
 import { DecorArt, decorVars } from "@/components/invitation/Decor";
@@ -26,7 +26,12 @@ export default function Editor({ initial }: { initial: Invitation }) {
   const [previewLang, setPreviewLang] = useState<Lang>(initial.primaryLang);
   const [replay, setReplay] = useState(0);
   const [animKey, setAnimKey] = useState(0);
-  const [sel, setSel] = useState<Sel>(null);
+  const [sels, setSels] = useState<Item[]>([]);
+  const sel: Sel = sels.at(-1) ?? null;
+  const setSel = (s: Sel) => setSels(s ? [s] : []);
+  const [help, setHelp] = useState(false);
+  const [flash, setFlash] = useState("");
+  const [renaming, setRenaming] = useState<string | null>(null);
   const [target, setTarget] = useState("");
   const [parts, setParts] = useState<string[]>([]);
   const [typing, setTyping] = useState<{ el: HTMLElement; key: string } | null>(null);
@@ -97,8 +102,10 @@ export default function Editor({ initial }: { initial: Invitation }) {
   const patch = (p: Partial<Invitation>) => setInv((v) => ({ ...v, ...p }));
   const details = (p: Partial<Invitation["details"]>) => setInv((v) => ({ ...v, details: { ...v.details, ...p } }));
   const design = (p: Partial<Invitation["design"]>) => setInv((v) => ({ ...v, design: { ...v.design, ...p } }));
-  const arrange = useArrange({ screen, inv, setInv, sel, setSel, onPick: (s) => {
-    if (!s) return;
+  // On the Arabic page with separate positions on, moves go to the Arabic copy.
+  const arMode = (inv.languages === "both" ? previewLang : inv.languages) === "ar";
+  const say = (m: string) => { setFlash(m); setTimeout(() => setFlash(""), 1600); };
+  const arrange = useArrange({ screen, inv, setInv, sels, setSels, ar: arMode, onKey: (k) => { if (k === "help") setHelp((h) => !h); else say(k === "copied" ? "Copied. Ctrl+V pastes." : "Style copied. Ctrl+Alt+V pastes it."); }, onPick: (s) => {
     setTab("arrange"); setPanel(true);
     const el = screen.current?.querySelector(s.kind === "ly" ? `[data-ly="${s.id}"]` : `[data-mv="${CSS.escape(s.key)}"]`);
     const b = el?.closest<HTMLElement>("[data-block]")?.dataset.block;
@@ -144,15 +151,22 @@ export default function Editor({ initial }: { initial: Invitation }) {
     };
     return { ...(map[t.en] ?? t) };
   };
+  const many = sels.length > 1;
+  const selLayers = sels.flatMap((s) => (s.kind === "ly" ? (inv.design.layers ?? []).filter((l) => l.id === s.id) : []));
   const selLayer = sel?.kind === "ly" ? inv.design.layers?.find((l) => l.id === sel.id) : undefined;
-  const selMove = sel?.kind === "mv" ? inv.design.moves?.[sel.key] ?? {} : undefined;
+  const selPos = selLayer && readPos(inv, selLayer, arMode);
+  const selMove = sel?.kind === "mv" ? readMove(inv, sel.key, arMode) : undefined;
   const lp = (p: Partial<Layer>) => selLayer && setLayer(setInv, selLayer.id, p);
-  const mp = (p: Parameters<typeof setMove>[2]) => sel?.kind === "mv" && setMove(setInv, sel.key, p);
+  const lpos = (p: { x?: number; y?: number; w?: number; r?: number }) => selLayer && setPos(setInv, selLayer.id, p, arMode);
+  const mp = (p: Parameters<typeof setMove>[2]) => sel?.kind === "mv" && setMove(setInv, sel.key, p, arMode);
+  const lineUp = (how: Parameters<typeof align>[4]) => align(screen.current, inv, setInv, sels, how, arMode);
   const turnBy = (d: number) => {
-    const cur = selLayer ? selLayer.r ?? 0 : selMove?.r ?? 0;
+    const cur = selPos ? selPos.r ?? 0 : selMove?.r ?? 0;
     const r = Math.round((((cur + d) % 360) + 540) % 360 - 180);
-    if (selLayer) lp({ r }); else mp({ r });
+    if (selLayer) lpos({ r }); else mp({ r });
   };
+  const selectToggle = (it: Item, add: boolean) => setSels(add ? (sels.some((s) => same(s, it)) ? sels.filter((s) => !same(s, it)) : [...sels, it]) : [it]);
+  const ALIGN: [Parameters<typeof align>[4], string, string][] = [["left", "Line up left", ICON.alignL], ["center", "Center across", ICON.alignC], ["right", "Line up right", ICON.alignR], ["top", "Line up top", ICON.alignT], ["middle", "Center up and down", ICON.alignM], ["bottom", "Line up bottom", ICON.alignB]];
   // Double-clicking a text lets you type on the page and opens its settings.
   const HERO_TEXT: Record<string, "nameA" | "nameB" | "headline" | "subline"> = { "hero.nameA": "nameA", "hero.nameB": "nameB", "hero.headline": "headline", "hero.subline": "subline" };
   const textOf = (key: string) => {
@@ -164,6 +178,25 @@ export default function Editor({ initial }: { initial: Invitation }) {
     }
     const f = HERO_TEXT[key];
     if (f) return { value: inv.details[f]?.[lang] ?? "", multiline: f === "headline" || f === "subline", set: (v: string) => setInv((s) => ({ ...s, details: { ...s.details, [f]: { ...s.details[f], [lang]: v } } })) };
+    if (key.startsWith("ed:")) {
+      // Any text in a section, by its place in the section data, such as "rows.2.title".
+      const [id, path] = key.slice(3).split("|");
+      const b = inv.blocks.find((x) => x.id === id);
+      const parts = path.split(".");
+      let cur: unknown = b?.data;
+      for (const p of parts) cur = (cur as Record<string, unknown> | undefined)?.[p];
+      const val = cur as L | undefined;
+      if (!b || !val || typeof val !== "object") return null;
+      const single = ["name", "title", "q", "audience", "label", "left", "right", "signature", "reference"].includes(parts.at(-1)!);
+      return { value: val[lang] ?? "", multiline: !single, set: (v: string) => setInv((st) => ({ ...st, blocks: st.blocks.map((x) => {
+        if (x.id !== id) return x;
+        const data = structuredClone(x.data) as Record<string, unknown>;
+        let at = data;
+        parts.slice(0, -1).forEach((p) => { at = at[p] as Record<string, unknown>; });
+        at[parts.at(-1)!] = { ...(at[parts.at(-1)!] as L), [lang]: v };
+        return { ...x, data: data as BlockData };
+      }) })) };
+    }
     if (key.endsWith(".title")) {
       const id = key.slice(0, -6);
       const b = inv.blocks.find((x) => x.id === id);
@@ -174,6 +207,17 @@ export default function Editor({ initial }: { initial: Invitation }) {
   };
   const onDouble = (e: MouseEvent<HTMLDivElement>) => {
     const t = e.target as HTMLElement;
+    const ed = !t.closest("[data-ly]") ? t.closest<HTMLElement>("[data-edit]") : null;
+    if (ed && textOf(`ed:${ed.dataset.edit}`)) {
+      e.preventDefault();
+      getSelection()?.removeAllRanges();
+      const b = inv.blocks.find((x) => x.id === ed.dataset.edit!.split("|")[0]);
+      setSel(null);
+      if (b) { setTab("sections"); setOpenBlock(b.id); }
+      setPanel(true);
+      setTyping({ el: ed, key: `ed:${ed.dataset.edit}` });
+      return;
+    }
     const ly = t.closest<HTMLElement>("[data-ly]"), mvEl = t.closest<HTMLElement>("[data-mv]");
     const key = ly ? `ly:${ly.dataset.ly}` : mvEl?.dataset.mv ?? "";
     const target = ly ? ly.querySelector<HTMLElement>(".ly-words") : mvEl;
@@ -186,7 +230,13 @@ export default function Editor({ initial }: { initial: Invitation }) {
     setPanel(true);
     setTyping({ el: target, key });
   };
-  const tools = sel && <>
+  const tools = sel && (many ? <>
+    {ALIGN.map(([how, title, d]) => <button key={how} type="button" title={title} onClick={() => lineUp(how)}><Ico d={d} /></button>)}
+    {sels.length > 2 && <button type="button" title="Equal space across" onClick={() => lineUp("spread-x")}><Ico d={ICON.spreadX} /></button>}
+    {sels.length > 2 && <button type="button" title="Equal space up and down" onClick={() => lineUp("spread-y")}><Ico d={ICON.spreadY} /></button>}
+    {selLayers.length > 1 && <button type="button" title={selLayers.every((l) => l.group && l.group === selLayers[0].group) ? "Ungroup (Ctrl+Shift+G)" : "Group (Ctrl+G)"} onClick={() => groupLayers(setInv, selLayers.map((l) => l.id), !selLayers.every((l) => l.group && l.group === selLayers[0].group))}><Ico d={ICON.group} /></button>}
+    <button type="button" title="Delete or hide all" className="danger" onClick={() => { removeLayers(setInv, selLayers.map((l) => l.id)); sels.forEach((s) => s.kind === "mv" && setMove(setInv, s.key, { hide: true }, arMode)); setSels([]); }}><Ico d={ICON.x} /></button>
+  </> : <>
     <button type="button" title="Turn left 15°" onClick={() => turnBy(-15)}><Ico d={ICON.left} /></button>
     <button type="button" title="Turn right 15°" onClick={() => turnBy(15)}><Ico d={ICON.right} /></button>
     {selLayer && <button type="button" title="Duplicate (Ctrl+D)" onClick={() => setSel({ kind: "ly", id: duplicate(setInv, selLayer.id) })}><Ico d={ICON.copy} /></button>}
@@ -194,9 +244,9 @@ export default function Editor({ initial }: { initial: Invitation }) {
     {selLayer && <button type="button" title="Send backward" onClick={() => restack(setInv, selLayer.id, "down")}><Ico d={ICON.down} /></button>}
     {selLayer && <button type="button" title="Flip" onClick={() => lp({ flip: !selLayer.flip })}><Ico d={ICON.flip} /></button>}
     {selLayer && <button type="button" title={selLayer.lock ? "Unlock" : "Lock"} aria-pressed={!!selLayer.lock} onClick={() => lp({ lock: !selLayer.lock })}><Ico d={selLayer.lock ? ICON.lock : ICON.open} /></button>}
-    {sel.kind === "mv" && <button type="button" title="Back to its place" onClick={() => setMove(setInv, sel.key, null)}><Ico d={ICON.reset} /></button>}
-    <button type="button" title={selLayer ? "Delete" : "Hide"} className="danger" onClick={() => { if (selLayer) { removeLayer(setInv, selLayer.id); setSel(null); } else if (sel.kind === "mv") setMove(setInv, sel.key, { hide: true }); }}><Ico d={selLayer ? ICON.x : ICON.eye} /></button>
-  </>;
+    {sel.kind === "mv" && <button type="button" title="Back to its place" onClick={() => setMove(setInv, sel.key, null, arMode)}><Ico d={ICON.reset} /></button>}
+    <button type="button" title={selLayer ? "Delete" : "Hide"} className="danger" onClick={() => { if (selLayer) { removeLayer(setInv, selLayer.id); setSel(null); } else if (sel.kind === "mv") setMove(setInv, sel.key, { hide: true }, arMode); }}><Ico d={selLayer ? ICON.x : ICON.eye} /></button>
+  </>);
   const setBlock = (b: Block) => setInv((v) => ({ ...v, blocks: v.blocks.map((x) => (x.id === b.id ? b : x)) }));
   const move = (from: number, to: number) => setInv((v) => {
     if (to < 0 || to >= v.blocks.length) return v;
@@ -412,16 +462,62 @@ export default function Editor({ initial }: { initial: Invitation }) {
 
         {tab === "arrange" && <div className="stack">
           {!sel && <>
-            <small>Click anything on the page to move it, or pick it here. Drag the corner to resize and the top dot to turn. Arrow keys move it a little, Delete removes it.</small>
-            <div className="field"><span>On the main screen</span><ul className="part-list">
-              {parts.filter((k) => k.startsWith("hero.") || k.startsWith("art.")).map((k) => <li key={k}><button type="button" onClick={() => setSel({ kind: "mv", key: k })}>{partName(k)}{inv.design.moves?.[k] && <em>{inv.design.moves[k].hide ? "hidden" : "moved"}</em>}</button></li>)}
-            </ul></div>
-            {inv.blocks.filter((b) => (inv.design.layers ?? []).some((l) => l.block === b.id)).map((b) => <div className="field" key={b.id}><span>Added to {blockName(b.id)}</span><ul className="part-list">
-              {(inv.design.layers ?? []).filter((l) => l.block === b.id).slice().reverse().map((l) => <li key={l.id}><button type="button" onClick={() => setSel({ kind: "ly", id: l.id })}>{layerName(l)}{l.hide && <em>hidden</em>}{l.lock && <em>locked</em>}</button></li>)}
-            </ul></div>)}
-            {Object.keys(inv.design.moves ?? {}).length > 0 && <button type="button" className="link" onClick={() => design({ moves: {} })}>Put every part back in its place</button>}
+            <small>Click anything on the page to select it. Shift+click adds more, Alt+click picks what is underneath. <button type="button" className="link" onClick={() => setHelp(true)}>All shortcuts</button></small>
+            {langs === "both" && <label className="check"><input type="checkbox" checked={!!inv.design.splitAr} onChange={(e) => design(e.target.checked ? { splitAr: true, movesAr: inv.design.movesAr ?? structuredClone(inv.design.moves ?? {}) } : { splitAr: false })} /> Arrange the Arabic page separately</label>}
+            {inv.design.splitAr && <p className="hint">You are arranging the <b>{arMode ? "Arabic" : "English"}</b> page. Switch the language at the top to arrange the other one.</p>}
+            {(inv.design.layers ?? []).length > 0 && <div className="field"><span>Layers <small>(top first, drag to reorder)</small></span><ul className="layer-list">
+              {inv.blocks.filter((b) => (inv.design.layers ?? []).some((l) => l.block === b.id)).map((b) => <li key={b.id}><b className="layer-block">{blockName(b.id)}</b><ul>
+                {(inv.design.layers ?? []).filter((l) => l.block === b.id).slice().reverse().map((l) => {
+                  const on = sels.some((s) => s.kind === "ly" && s.id === l.id);
+                  return <li key={l.id} className={`layer-row ${on ? "on" : ""} ${l.hide ? "is-hidden" : ""}`} draggable={renaming !== l.id}
+                    onDragStart={(e) => e.dataTransfer.setData("text/layer", l.id)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const id = e.dataTransfer.getData("text/layer");
+                      if (!id || id === l.id) return;
+                      // Dropped on a row means: just above it in the list, so just in front of it on the page.
+                      const all = inv.design.layers ?? [];
+                      const next = all[all.findIndex((x) => x.id === l.id) + 1];
+                      moveBefore(setInv, id, next?.id ?? "");
+                      setLayer(setInv, id, { block: l.block });
+                    }}>
+                    <span className="grip" aria-hidden="true">⋮⋮</span>
+                    {renaming === l.id
+                      ? <input autoFocus defaultValue={l.name ?? layerName(l)} aria-label="Layer name" onBlur={(e) => { setLayer(setInv, l.id, { name: e.target.value.trim() || undefined }); setRenaming(null); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") (e.target as HTMLInputElement).blur(); }} />
+                      : <button type="button" className="layer-name" title="Click to select, Shift+click to add" onClick={(e) => selectToggle({ kind: "ly", id: l.id }, e.shiftKey)}>{l.name || layerName(l)}{l.group && <em>group</em>}</button>}
+                    <button type="button" className="icon" title="Rename" onClick={() => setRenaming(l.id)}><Ico d={ICON.pen} /></button>
+                    <button type="button" className="icon" title={l.hide ? "Show" : "Hide"} aria-pressed={!!l.hide} onClick={() => setLayer(setInv, l.id, { hide: !l.hide })}><Ico d={l.hide ? ICON.eyeOff : ICON.eye} /></button>
+                    <button type="button" className="icon" title={l.lock ? "Unlock" : "Lock"} aria-pressed={!!l.lock} onClick={() => setLayer(setInv, l.id, { lock: !l.lock })}><Ico d={l.lock ? ICON.lock : ICON.open} /></button>
+                  </li>;
+                })}
+              </ul></li>)}
+            </ul></div>}
+            <div className="field"><span>Parts of the page</span><ul className="layer-list"><li><ul>
+              {parts.map((k) => { const m = readMove(inv, k, arMode); return <li key={k} className={`layer-row ${m.hide ? "is-hidden" : ""}`}>
+                <span className="grip" aria-hidden="true" />
+                <button type="button" className="layer-name" onClick={(e) => selectToggle({ kind: "mv", key: k }, e.shiftKey)}>{partName(k)}{(m.x || m.y || m.s || m.r) && <em>moved</em>}</button>
+                <button type="button" className="icon" title={m.hide ? "Show" : "Hide"} aria-pressed={!!m.hide} onClick={() => setMove(setInv, k, { hide: !m.hide }, arMode)}><Ico d={m.hide ? ICON.eyeOff : ICON.eye} /></button>
+              </li>; })}
+            </ul></li></ul></div>
+            {Object.keys((arMode && inv.design.splitAr ? inv.design.movesAr : inv.design.moves) ?? {}).length > 0 && <button type="button" className="link" onClick={() => design(arMode && inv.design.splitAr ? { movesAr: {} } : { moves: {} })}>Put every part back in its place</button>}
           </>}
-          {sel?.kind === "mv" && selMove && <>
+          {many && <>
+            <p className="sel-name">{sels.length} selected <small>drag any of them to move all</small></p>
+            <div className="field"><span>Line up</span><div className="align-row">{ALIGN.map(([how, title, d]) => <button key={how} type="button" className="ghost" title={title} aria-label={title} onClick={() => lineUp(how)}><Ico d={d} /></button>)}</div></div>
+            {sels.length > 2 && <div className="btn-line"><button type="button" className="ghost" onClick={() => lineUp("spread-x")}>Equal space across</button><button type="button" className="ghost" onClick={() => lineUp("spread-y")}>Equal space up and down</button></div>}
+            {selLayers.length > 1 && <div className="btn-line">
+              <button type="button" className="ghost" onClick={() => groupLayers(setInv, selLayers.map((l) => l.id), true)}>Group</button>
+              {selLayers.some((l) => l.group) && <button type="button" className="ghost" onClick={() => groupLayers(setInv, selLayers.map((l) => l.id), false)}>Ungroup</button>}
+              <button type="button" className="ghost" onClick={() => setSels(duplicateMany(setInv, selLayers.map((l) => l.id)).map((id) => ({ kind: "ly", id }) as Item))}>Duplicate</button>
+            </div>}
+            {selLayers.length > 0 && hasStyle() && <button type="button" className="ghost" onClick={() => pasteStyle(setInv, selLayers.map((l) => l.id))}>Paste style on all</button>}
+            <div className="btn-line">
+              <button type="button" className="link danger" onClick={() => { removeLayers(setInv, selLayers.map((l) => l.id)); sels.forEach((s) => s.kind === "mv" && setMove(setInv, s.key, { hide: true }, arMode)); setSels([]); }}>Delete added, hide the rest</button>
+            </div>
+            <button type="button" className="link" onClick={() => setSels([])}>Done</button>
+          </>}
+          {!many && sel?.kind === "mv" && selMove && <>
             <p className="sel-name">{partName(sel.key)}</p>
             <Slider label="Across" value={selMove.x ?? 0} min={-100} max={100} step={.5} unit="" onChange={(x) => mp({ x })} />
             <Slider label="Up and down" value={selMove.y ?? 0} min={-250} max={250} step={.5} unit="" onChange={(y) => mp({ y })} />
@@ -430,13 +526,14 @@ export default function Editor({ initial }: { initial: Invitation }) {
             <Slider label="Opacity" value={Math.round((selMove.o ?? 1) * 100)} min={0} max={100} step={5} unit="%" onChange={(v) => mp({ o: v / 100 })} />
             <div className="btn-line">
               <button type="button" className="ghost" onClick={() => mp({ hide: !selMove.hide })}>{selMove.hide ? "Show it" : "Hide it"}</button>
-              <button type="button" className="ghost" onClick={() => setMove(setInv, sel.key, null)}>Back to its place</button>
+              <button type="button" className="ghost" onClick={() => setMove(setInv, sel.key, null, arMode)}>Back to its place</button>
             </div>
+            <div className="field"><span>Line up on the page</span><div className="align-row">{ALIGN.map(([how, title, d]) => <button key={how} type="button" className="ghost" title={title} aria-label={title} onClick={() => lineUp(how)}><Ico d={d} /></button>)}</div></div>
             {sel.key.startsWith("hero.name") && sel.key !== "hero.names" && <button type="button" className="link" onClick={() => setSel({ kind: "mv", key: "hero.names" })}>Select both names together</button>}
             <button type="button" className="link" onClick={() => setSel(null)}>Done</button>
           </>}
-          {selLayer && <>
-            <p className="sel-name">{layerName(selLayer)} <small>in {blockName(selLayer.block)}</small></p>
+          {!many && selLayer && selPos && <>
+            <p className="sel-name">{selLayer.name || layerName(selLayer)} <small>in {blockName(selLayer.block)}{selLayer.group ? ", in a group" : ""}</small></p>
             {selLayer.kind === "text" && <>
               <Bi area label="Text" value={selLayer.text} langs={langs} onChange={(text) => lp({ text })} />
               <label className="field"><span>Font</span><select value={selLayer.font ?? ""} onChange={(e) => lp({ font: e.target.value })}>
@@ -454,15 +551,15 @@ export default function Editor({ initial }: { initial: Invitation }) {
               <Slider label="Brightness" value={selLayer.light ?? 100} min={50} max={150} step={5} unit="%" onChange={(light) => lp({ light })} />
             </>}
             {selLayer.kind === "image" && <Upload label="Replace the photo" value={selLayer.src} onChange={(src) => src && lp({ src })} />}
-            <Slider label="Width" value={selLayer.w} min={1} max={200} step={.5} unit="%" onChange={(w) => lp({ w })} />
-            <Slider label="Turn" value={selLayer.r ?? 0} min={-180} max={180} unit="°" onChange={(r) => lp({ r })} />
+            <Slider label="Width" value={selPos.w} min={1} max={200} step={.5} unit="%" onChange={(w) => lpos({ w })} />
+            <Slider label="Turn" value={selPos.r ?? 0} min={-180} max={180} unit="°" onChange={(r) => lpos({ r })} />
             <Slider label="Opacity" value={Math.round((selLayer.o ?? 1) * 100)} min={5} max={100} step={5} unit="%" onChange={(v) => lp({ o: v / 100 })} />
             <div className="btn-line">
               <label className="check"><input type="checkbox" checked={!!selLayer.back} onChange={(e) => lp({ back: e.target.checked })} /> Behind the text</label>
               <label className="check"><input type="checkbox" checked={!!selLayer.shadow} onChange={(e) => lp({ shadow: e.target.checked })} /> Soft shadow</label>
             </div>
             <div className="btn-line">
-              <button type="button" className="ghost" onClick={() => lp({ x: 50 })}>Center</button>
+              <button type="button" className="ghost" onClick={() => lineUp("center")}>Center</button>
               <button type="button" className="ghost" onClick={() => lp({ flip: !selLayer.flip })}>Flip across</button>
               <button type="button" className="ghost" onClick={() => lp({ flipY: !selLayer.flipY })}>Flip down</button>
             </div>
@@ -471,6 +568,12 @@ export default function Editor({ initial }: { initial: Invitation }) {
               <button type="button" className="ghost" onClick={() => restack(setInv, selLayer.id, "back")}>To back</button>
               <button type="button" className="ghost" onClick={() => setSel({ kind: "ly", id: duplicate(setInv, selLayer.id) })}>Duplicate</button>
             </div>
+            <div className="btn-line">
+              <button type="button" className="ghost" onClick={() => { copyStyle(selLayer); say("Style copied."); }}>Copy style</button>
+              {hasStyle() && <button type="button" className="ghost" onClick={() => pasteStyle(setInv, [selLayer.id])}>Paste style</button>}
+              {selLayer.group && <button type="button" className="ghost" onClick={() => groupLayers(setInv, (inv.design.layers ?? []).filter((l) => l.group === selLayer.group).map((l) => l.id), false)}>Ungroup</button>}
+            </div>
+            <div className="field"><span>Line up on the page</span><div className="align-row">{ALIGN.map(([how, title, d]) => <button key={how} type="button" className="ghost" title={title} aria-label={title} onClick={() => lineUp(how)}><Ico d={d} /></button>)}</div></div>
             <label className="field"><span>Part of the page</span><select value={selLayer.block} onChange={(e) => lp({ block: e.target.value, y: 30 })}>{inv.blocks.filter((b) => b.enabled).map((b) => <option key={b.id} value={b.id}>{blockName(b.id)}</option>)}</select></label>
             <div className="btn-line">
               <button type="button" className="ghost" onClick={() => lp({ hide: !selLayer.hide })}>{selLayer.hide ? "Show it" : "Hide it"}</button>
@@ -670,7 +773,33 @@ export default function Editor({ initial }: { initial: Invitation }) {
             <div className="phone-scroll" ref={screen} onPointerDownCapture={arrange.onPointerDown} onClickCapture={onCanvas} onDoubleClickCapture={onDouble}><InvitationView key={`${shownLang}-${animKey}`} inv={inv} initialLang={shownLang} preview replayKey={replay} /></div>
           </div>
           {typing && typed && <InlineEdit key={typing.key} canvas={canvas} el={typing.el} value={typed.value} rtl={shownLang === "ar"} multiline={typed.multiline} onChange={typed.set} onDone={() => setTyping(null)} />}
-          {!typing && (tab === "arrange" || sel) ? <SelectionBox screen={screen} canvas={canvas} sel={sel} start={arrange.start} guide={arrange.guide} tools={tools} /> : null}
+          {!typing && (tab === "arrange" || sel) ? <SelectionBox screen={screen} canvas={canvas} sels={sels} start={arrange.start} guides={arrange.guides} readout={arrange.readout} tools={tools} /> : null}
+          {flash && <div className="st-flash" role="status">{flash}</div>}
+          {help && <div className="sc-modal" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" onClick={() => setHelp(false)}>
+            <div className="sc-card" onClick={(e) => e.stopPropagation()}>
+              <div className="sc-head"><h2>Shortcuts</h2><button type="button" aria-label="Close" onClick={() => setHelp(false)}>×</button></div>
+              <table><tbody>
+                <tr><td><kbd>Click</kbd></td><td>Select</td></tr>
+                <tr><td><kbd>Shift + click</kbd></td><td>Add to the selection or take out</td></tr>
+                <tr><td><kbd>Alt + click</kbd></td><td>Select what is underneath</td></tr>
+                <tr><td><kbd>Drag</kbd></td><td>Move (snaps to edges and middles; hold Alt to stop snapping)</td></tr>
+                <tr><td><kbd>Corner square</kbd></td><td>Resize</td></tr>
+                <tr><td><kbd>Round arrow</kbd></td><td>Turn (Shift for 15° steps)</td></tr>
+                <tr><td><kbd>Double-click a text</kbd></td><td>Type on the page</td></tr>
+                <tr><td><kbd>Arrow keys</kbd></td><td>Move a little (Shift for more)</td></tr>
+                <tr><td><kbd>Delete</kbd></td><td>Delete added elements, hide page parts</td></tr>
+                <tr><td><kbd>Ctrl + D</kbd></td><td>Duplicate</td></tr>
+                <tr><td><kbd>Ctrl + C / Ctrl + V</kbd></td><td>Copy and paste elements</td></tr>
+                <tr><td><kbd>Ctrl + Alt + C / V</kbd></td><td>Copy and paste style</td></tr>
+                <tr><td><kbd>Ctrl + G</kbd></td><td>Group</td></tr>
+                <tr><td><kbd>Ctrl + Shift + G</kbd></td><td>Ungroup</td></tr>
+                <tr><td><kbd>[ and ]</kbd></td><td>Send back, bring forward (with Ctrl: all the way)</td></tr>
+                <tr><td><kbd>Ctrl + Z / Ctrl + Y</kbd></td><td>Undo, redo</td></tr>
+                <tr><td><kbd>Escape</kbd></td><td>Let go</td></tr>
+                <tr><td><kbd>?</kbd></td><td>Show this list</td></tr>
+              </tbody></table>
+            </div>
+          </div>}
         </div>
         <footer className="st-foot">
           <div className="st-strip" role="group" aria-label="Jump to a section">

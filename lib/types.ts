@@ -66,6 +66,9 @@ export type Layer = {
   ref?: string; src?: string; text?: L; font?: string; size?: number; weight?: number; italic?: boolean; spacing?: number; caps?: boolean;
   x: number; y: number; w: number; r?: number; o?: number; flip?: boolean; flipY?: boolean; back?: boolean; lock?: boolean; hide?: boolean;
   paint?: Paint; hue?: number; sat?: number; light?: number; shadow?: boolean;
+  name?: string;         // shown in the layers list
+  group?: string;        // elements with the same group move and select together
+  ar?: { x?: number; y?: number; w?: number; r?: number }; // own place on the Arabic page, when design.splitAr is on
 };
 
 export type Palette = { bg: string; surface: string; ink: string; accent: string; accent2: string };
@@ -93,6 +96,8 @@ export type Design = {
   hijriOffset: number;   // days, for local moon sighting
   customCss: string;
   moves?: Record<string, Move>; // parts of the page moved by hand
+  splitAr?: boolean;     // the Arabic page keeps its own positions
+  movesAr?: Record<string, Move>; // positions used on the Arabic page when splitAr is on
   layers?: Layer[];      // free elements
   decor?: string;        // decoration art, or "none"
   decorLayout?: string;  // where the art sits

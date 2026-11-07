@@ -1,7 +1,7 @@
 "use client";
 import type { CSSProperties } from "react";
 import type { Invitation, Lang, Layer } from "@/lib/types";
-import { SHAPES, paintCss, textPaint } from "@/lib/canvas";
+import { SHAPES, paintCss, posOf, textPaint } from "@/lib/canvas";
 import { ORNAMENTS } from "@/lib/ornaments";
 
 const pick = (v: { en: string; ar: string } | undefined, lang: Lang) => (v ? v[lang] || v[lang === "ar" ? "en" : "ar"] : "");
@@ -40,19 +40,20 @@ function Body({ l, lang }: { l: Layer; lang: Lang }) {
   }
 }
 
-export function LayerView({ l, lang }: { l: Layer; lang: Lang }) {
+export function LayerView({ l: base, lang, inv }: { l: Layer; lang: Lang; inv: Invitation }) {
+  const l = posOf(base, inv.design, lang);
   const style: CSSProperties = {
     left: `${l.x}%`, top: `${l.y}cqi`, width: `${l.w}%`,
     transform: `translate(-50%, -50%) rotate(${l.r ?? 0}deg) scale(${l.flip ? -1 : 1}, ${l.flipY ? -1 : 1})`,
     ...(l.o !== undefined && l.o !== 1 ? { opacity: l.o } : {}),
     ...(l.shadow ? { filter: "drop-shadow(0 6px 10px rgb(30 20 40 / .28))" } : {}),
   };
-  return <div className={`ly ly-${l.kind} ${l.back ? "ly-back" : ""} ${l.hide ? "ly-hidden" : ""}`} data-ly={l.id} style={style}><Body l={l} lang={lang} /></div>;
+  return <div className={`ly ly-${l.kind} ${l.back ? "ly-back" : ""} ${l.hide ? "ly-hidden" : ""}`} data-ly={l.id} data-group={l.group || undefined} style={style}><Body l={l} lang={lang} /></div>;
 }
 
 // Every free element that belongs to one part of the page, in stacking order.
 export default function Layers({ inv, block, lang }: { inv: Invitation; block: string; lang: Lang }) {
   const list = (inv.design.layers ?? []).filter((l) => l.block === block);
   if (!list.length) return null;
-  return <div className="layers">{list.map((l) => <LayerView key={l.id} l={l} lang={lang} />)}</div>;
+  return <div className="layers">{list.map((l) => <LayerView key={l.id} l={l} lang={lang} inv={inv} />)}</div>;
 }

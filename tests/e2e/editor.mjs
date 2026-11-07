@@ -131,7 +131,7 @@ await p.keyboard.press('Escape');
 // arrange list (the panel is already open on Arrange)
 await p.waitForTimeout(500);
 await p.screenshot({ path: `${out}/editor-06-arrange-list.png` });
-ok('arrange list shows parts', await p.locator('.part-list button').count() >= 8, await p.locator('.part-list button').count());
+ok('arrange list shows parts', await p.locator('.layer-list .layer-name').count() >= 8, await p.locator('.layer-list .layer-name').count());
 // pick a decor corner from the list and move with slider
 const art = p.locator('.part-list button', { hasText: 'Art' }).first();
 if (await art.count()) { await art.click(); await p.locator('.field:has-text("Across") input[type=range]').first().fill('20'); await p.waitForTimeout(300); }

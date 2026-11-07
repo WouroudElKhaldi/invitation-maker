@@ -8,7 +8,7 @@ import "./invitation.css";
 import "./options.css";
 import "./canvas.css";
 import Layers from "./Layers";
-import { moveStyle } from "@/lib/canvas";
+import { moveOf, moveStyle } from "@/lib/canvas";
 
 const pick = (v: L | undefined, lang: Lang) => {
   if (!v) return "";
@@ -73,7 +73,7 @@ function youtubeId(url: string) {
   return /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,20})/.exec(url)?.[1] ?? "";
 }
 // Marks a part of the page that can be moved by hand in the editor.
-const mv = (inv: Invitation, key: string) => ({ "data-mv": key, style: moveStyle(inv.design.moves?.[key]) });
+const mv = (inv: Invitation, lang: Lang, key: string) => ({ "data-mv": key, style: moveStyle(moveOf(inv.design, key, lang)) });
 
 const safeUrl = (url?: string) => (url && /^https:\/\//.test(url.trim()) ? url.trim() : "");
 const mapLink = (q: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
@@ -142,16 +142,16 @@ function Hero({ inv, block, lang, guest }: { inv: Invitation; block: Block; lang
       {art && design.theme === "classic" && <div className="line-frame double" />}
       {art && design.theme === "celestial" && <div className="sky" aria-hidden="true">{[[12, 9, 15], [80, 7, 22], [24, 23, 10], [90, 30, 12], [7, 58, 18], [86, 66, 14], [18, 86, 12], [72, 90, 18]].map(([x, y, s], i) => <span key={i} style={{ left: `${x}%`, top: `${y}%` }}><Motif id="star" size={s} /></span>)}</div>}
       <div className="hero-inner">
-        {block.variant !== "names" && (design.logo || design.motif !== "none") && <div className="hero-motif" {...mv(inv, "hero.motif")}><Symbol inv={inv} size={58} /></div>}
-        {design.monogram && a && <div className="monogram" aria-hidden="true" {...mv(inv, "hero.monogram")}><span>{[a, b].filter(Boolean).map((n) => n.trim().charAt(0)).join(lang === "ar" ? " و " : " & ")}</span></div>}
-        {guest && <p className="guest-line" {...mv(inv, "hero.guest")}>{label(inv, "dear", lang)} <bdi>{guest.name}</bdi></p>}
-        <p className="headline" {...mv(inv, "hero.headline")}>{pick(d.headline, lang)}</p>
-        <h1 {...mv(inv, "hero.names")}>
-          <span {...mv(inv, "hero.nameA")}>{a || (lang === "ar" ? "الاسم" : "Name")}</span>
-          {b && <><em {...mv(inv, "hero.amp")}>{lang === "ar" ? "و" : "&"}</em><span {...mv(inv, "hero.nameB")}>{b}</span></>}
+        {block.variant !== "names" && (design.logo || design.motif !== "none") && <div className="hero-motif" {...mv(inv, lang, "hero.motif")}><Symbol inv={inv} size={58} /></div>}
+        {design.monogram && a && <div className="monogram" aria-hidden="true" {...mv(inv, lang, "hero.monogram")}><span>{[a, b].filter(Boolean).map((n) => n.trim().charAt(0)).join(lang === "ar" ? " و " : " & ")}</span></div>}
+        {guest && <p className="guest-line" {...mv(inv, lang, "hero.guest")}>{label(inv, "dear", lang)} <bdi>{guest.name}</bdi></p>}
+        <p className="headline" {...mv(inv, lang, "hero.headline")}>{pick(d.headline, lang)}</p>
+        <h1 {...mv(inv, lang, "hero.names")}>
+          <span {...mv(inv, lang, "hero.nameA")}>{a || (lang === "ar" ? "الاسم" : "Name")}</span>
+          {b && <><em {...mv(inv, lang, "hero.amp")}>{lang === "ar" ? "و" : "&"}</em><span {...mv(inv, lang, "hero.nameB")}>{b}</span></>}
         </h1>
-        {pick(d.subline, lang) && <p className="subline" {...mv(inv, "hero.subline")}>{pick(d.subline, lang)}</p>}
-        <div className="hero-date" {...mv(inv, "hero.date")}><DateBlock inv={inv} lang={lang} kind={design.dateStyle ?? "lines"} /></div>
+        {pick(d.subline, lang) && <p className="subline" {...mv(inv, lang, "hero.subline")}>{pick(d.subline, lang)}</p>}
+        <div className="hero-date" {...mv(inv, lang, "hero.date")}><DateBlock inv={inv} lang={lang} kind={design.dateStyle ?? "lines"} /></div>
       </div>
       <Layers inv={inv} block={block.id} lang={lang} />
     </header>
@@ -218,24 +218,27 @@ function Rsvp({ inv, block, lang, guest, preview, heading }: { inv: Invitation; 
 
 function Section({ inv, block, lang, guest, preview }: { inv: Invitation; block: Block; lang: Lang; guest?: PageGuest; preview: boolean }) {
   const d = block.data;
+  // Marks a text the editor can change by double-clicking it on the page.
+  const E = (path: string) => ({ "data-edit": `${block.id}|${path}` });
+  const at = (list: unknown[] | undefined, item: unknown) => (list ?? []).indexOf(item);
   const title = pick(block.title, lang);
   const venue = inv.blocks.find((b) => b.type === "venue")?.data;
   const place = [pick(venue?.name, lang), pick(venue?.address, lang)].filter(Boolean).join(", ");
-  const heading = title ? <h2 {...mv(inv, `${block.id}.title`)}>{title}</h2> : null;
+  const heading = title ? <h2 {...mv(inv, lang, `${block.id}.title`)}>{title}</h2> : null;
   const items = (d.items ?? []).filter((r) => pick(r.title, lang) || pick(r.text, lang));
 
   if (ITEM_BLOCKS.includes(block.type)) {
     if (!items.length) return null;
-    return <>{heading}<ul className={`items items-${block.type}`}>{items.map((r, i) => <li key={i}>{pick(r.title, lang) && <strong>{pick(r.title, lang)}</strong>}{pick(r.text, lang) && <p className="pre">{pick(r.text, lang)}</p>}{safeUrl(r.url) && <a className="btn" target="_blank" rel="noreferrer" href={safeUrl(r.url)}>{label(inv, "more", lang)}</a>}</li>)}</ul></>;
+    return <>{heading}<ul className={`items items-${block.type}`}>{items.map((r, i) => <li key={i}>{pick(r.title, lang) && <strong {...E(`items.${at(d.items, r)}.title`)}>{pick(r.title, lang)}</strong>}{pick(r.text, lang) && <p className="pre" {...E(`items.${at(d.items, r)}.text`)}>{pick(r.text, lang)}</p>}{safeUrl(r.url) && <a className="btn" target="_blank" rel="noreferrer" href={safeUrl(r.url)}>{label(inv, "more", lang)}</a>}</li>)}</ul></>;
   }
   if (TEXT_BLOCKS.includes(block.type)) {
     if (!pick(d.text, lang)) return null;
     const Tag = block.type === "quote" || block.type === "poem" ? "blockquote" : "p";
-    return <>{heading}<Tag className={Tag === "p" ? "lead pre" : ""}>{pick(d.text, lang)}</Tag>{pick(d.signature, lang) && <p className="source">{pick(d.signature, lang)}</p>}</>;
+    return <>{heading}<Tag className={Tag === "p" ? "lead pre" : ""} {...E("text")}>{pick(d.text, lang)}</Tag>{pick(d.signature, lang) && <p className="source" {...E("signature")}>{pick(d.signature, lang)}</p>}</>;
   }
   if (LINK_BLOCKS.includes(block.type)) {
     if (!safeUrl(d.url)) return null;
-    return <>{heading}{pick(d.text, lang) && <p className="lead pre">{pick(d.text, lang)}</p>}<a className="btn" target="_blank" rel="noreferrer" href={safeUrl(d.url)}>{pick(d.button, lang) || label(inv, "more", lang)}</a></>;
+    return <>{heading}{pick(d.text, lang) && <p className="lead pre" {...E("text")}>{pick(d.text, lang)}</p>}<a className="btn" target="_blank" rel="noreferrer" href={safeUrl(d.url)}>{pick(d.button, lang) || label(inv, "more", lang)}</a></>;
   }
 
   switch (block.type) {
@@ -244,19 +247,19 @@ function Section({ inv, block, lang, guest, preview }: { inv: Invitation; block:
       return <>{heading}<div className="btn-row">{(d.items ?? []).filter((r) => safeUrl(r.url)).map((r, i) => <a key={i} className="btn" target="_blank" rel="noreferrer" href={safeUrl(r.url)}>{pick(r.title, lang) || label(inv, "more", lang)}</a>)}</div></>;
     case "banner":
       if (!d.image) return null;
-      return <figure className="banner"><img src={d.image} alt={pick(d.text, lang)} loading="lazy" />{pick(d.text, lang) && <figcaption>{pick(d.text, lang)}</figcaption>}</figure>;
+      return <figure className="banner"><img src={d.image} alt={pick(d.text, lang)} loading="lazy" />{pick(d.text, lang) && <figcaption {...E("text")}>{pick(d.text, lang)}</figcaption>}</figure>;
     case "spacer": return <div style={{ height: d.height ?? 40 }} aria-hidden="true" />;
     case "line": return <div className={`divider dv dv-${block.variant || "diamonds"}`} aria-hidden="true"><span /><b /><span /></div>;
     case "hashtag":
       if (!pick(d.text, lang)) return null;
-      return <>{heading}<p className="hashtag" dir="auto">{pick(d.text, lang)}</p></>;
+      return <>{heading}<p className="hashtag" dir="auto" {...E("text")}>{pick(d.text, lang)}</p></>;
     case "datecard":
       if (!inv.details.date) return null;
       return <>{heading}<DateBlock inv={inv} lang={lang} kind={block.variant || "calendar"} /></>;
     case "audio":
       if (!d.audio) return null;
-      return <>{heading}{pick(d.text, lang) && <p className="lead pre">{pick(d.text, lang)}</p>}<audio controls preload="none" src={d.audio} /></>;
-    case "qr": return <>{heading}<QrImage link={`/i/${inv.slug}`} className="qr-share" />{pick(d.text, lang) && <p className="lead pre">{pick(d.text, lang)}</p>}</>;
+      return <>{heading}{pick(d.text, lang) && <p className="lead pre" {...E("text")}>{pick(d.text, lang)}</p>}<audio controls preload="none" src={d.audio} /></>;
+    case "qr": return <>{heading}<QrImage link={`/i/${inv.slug}`} className="qr-share" />{pick(d.text, lang) && <p className="lead pre" {...E("text")}>{pick(d.text, lang)}</p>}</>;
     case "pass":
       if (!guest && !preview) return null;
       return <>{heading}<div className="pass"><strong>{guest?.name || label(inv, "rsvpName", lang)}</strong>{guest && guest.seats > 1 && <small>{label(inv, "rsvpSeats", lang)}: {num(inv, guest.seats, lang)}</small>}{guest?.table && <small>{label(inv, "table", lang)}: <bdi>{guest.table}</bdi></small>}<QrImage link={guest ? `/g/${inv.id}/${guest.token}` : `/i/${inv.slug}`} /></div></>;
@@ -265,17 +268,17 @@ function Section({ inv, block, lang, guest, preview }: { inv: Invitation; block:
       return <Rsvp inv={inv} block={block} lang={lang} guest={guest} preview={preview} heading={heading} />;
     case "blessing":
       if (!pick(d.text, lang)) return null;
-      return <><blockquote className="blessing">{pick(d.text, lang)}</blockquote>{pick(d.reference, lang) && <p className="source">{pick(d.reference, lang)}</p>}</>;
+      return <><blockquote className="blessing" {...E("text")}>{pick(d.text, lang)}</blockquote>{pick(d.reference, lang) && <p className="source" {...E("reference")}>{pick(d.reference, lang)}</p>}</>;
     case "hosts":
       if (!pick(d.left, lang) && !pick(d.right, lang)) return null;
-      return <>{heading}<div className="hosts"><p>{pick(d.left, lang)}</p>{pick(d.left, lang) && pick(d.right, lang) && <i />}<p>{pick(d.right, lang)}</p></div></>;
+      return <>{heading}<div className="hosts"><p {...E("left")}>{pick(d.left, lang)}</p>{pick(d.left, lang) && pick(d.right, lang) && <i />}<p {...E("right")}>{pick(d.right, lang)}</p></div></>;
     case "countdown":
       if (!inv.details.date) return null;
       return <>{heading}<Countdown inv={inv} lang={lang} variant={block.variant} /></>;
     case "venue": {
       const query = d.mapQuery?.trim() || [pick(d.name, lang), pick(d.address, lang)].filter(Boolean).join(", ");
       if (!query) return null;
-      return <>{heading}<h3>{pick(d.name, lang)}</h3><p className="lead">{pick(d.address, lang)}</p>
+      return <>{heading}<h3 {...E("name")}>{pick(d.name, lang)}</h3><p className="lead" {...E("address")}>{pick(d.address, lang)}</p>
         {d.showMap && <iframe className="map" title={title || "Map"} loading="lazy" referrerPolicy="no-referrer" src={`https://www.google.com/maps?q=${encodeURIComponent(query)}&output=embed`} />}
         <a className="btn" target="_blank" rel="noreferrer" href={mapLink(query)}>{label(inv, "maps", lang)}</a></>;
     }
@@ -285,32 +288,32 @@ function Section({ inv, block, lang, guest, preview }: { inv: Invitation; block:
         const clock = formatTime(inv, e.date, e.time, lang);
         const q = e.map?.trim() || pick(e.place, lang);
         return <article key={i}>
-          {pick(e.audience, lang) && <span className="tag">{pick(e.audience, lang)}</span>}
-          <h3>{pick(e.name, lang)}</h3>
+          {pick(e.audience, lang) && <span className="tag" {...E(`events.${i}.audience`)}>{pick(e.audience, lang)}</span>}
+          <h3 {...E(`events.${i}.name`)}>{pick(e.name, lang)}</h3>
           {e.date && <p>{formatDate(inv, e.date, lang)}</p>}
           {clock && <p>{clock}</p>}
-          {pick(e.place, lang) && <p className="muted">{pick(e.place, lang)}</p>}
+          {pick(e.place, lang) && <p className="muted" {...E(`events.${i}.place`)}>{pick(e.place, lang)}</p>}
           {q && <a className="btn" target="_blank" rel="noreferrer" href={mapLink(q)}>{label(inv, "maps", lang)}</a>}
         </article>;
       })}</div></>;
     case "schedule":
       if (!d.rows?.length) return null;
-      return <>{heading}<ol className={`schedule ${block.variant}`}>{d.rows.map((r, i) => <li key={i}><time>{r.time}</time><div><strong>{pick(r.title, lang)}</strong>{pick(r.desc, lang) && <p>{pick(r.desc, lang)}</p>}</div></li>)}</ol></>;
+      return <>{heading}<ol className={`schedule ${block.variant}`}>{d.rows.map((r, i) => <li key={i}><time>{r.time}</time><div><strong {...E(`rows.${i}.title`)}>{pick(r.title, lang)}</strong>{pick(r.desc, lang) && <p {...E(`rows.${i}.desc`)}>{pick(r.desc, lang)}</p>}</div></li>)}</ol></>;
     case "dress":
       if (!pick(d.text, lang) && !d.colors?.length) return null;
-      return <>{heading}<p className="lead">{pick(d.text, lang)}</p><div className="swatches">{d.colors?.map((c, i) => <span key={i} style={{ background: c }} />)}</div></>;
+      return <>{heading}<p className="lead" {...E("text")}>{pick(d.text, lang)}</p><div className="swatches">{d.colors?.map((c, i) => <span key={i} style={{ background: c }} />)}</div></>;
     case "gallery":
       if (!d.photos?.length) return null;
       return <>{heading}<div className="gallery">{d.photos.map((p) => <img key={p} src={p} alt="" loading="lazy" />)}</div></>;
     case "note":
       if (!pick(d.text, lang)) return null;
-      return <>{heading}<p className="lead pre">{pick(d.text, lang)}</p>{pick(d.signature, lang) && <p className="signature">{pick(d.signature, lang)}</p>}</>;
+      return <>{heading}<p className="lead pre" {...E("text")}>{pick(d.text, lang)}</p>{pick(d.signature, lang) && <p className="signature" {...E("signature")}>{pick(d.signature, lang)}</p>}</>;
     case "gifts":
       if (!pick(d.text, lang) && !d.bank?.length) return null;
-      return <>{heading}<p className="lead pre">{pick(d.text, lang)}</p>{!!d.bank?.length && <div className="bank">{d.bank.map((r, i) => <CopyRow key={i} inv={inv} name={pick(r.label, lang)} value={r.value} lang={lang} />)}</div>}</>;
+      return <>{heading}<p className="lead pre" {...E("text")}>{pick(d.text, lang)}</p>{!!d.bank?.length && <div className="bank">{d.bank.map((r, i) => <CopyRow key={i} inv={inv} name={pick(r.label, lang)} value={r.value} lang={lang} />)}</div>}</>;
     case "faq":
       if (!d.faq?.length) return null;
-      return <>{heading}<div className="faq">{d.faq.map((r, i) => <details key={i}><summary>{pick(r.q, lang)}</summary><p>{pick(r.a, lang)}</p></details>)}</div></>;
+      return <>{heading}<div className="faq">{d.faq.map((r, i) => <details key={i}><summary {...E(`faq.${i}.q`)}>{pick(r.q, lang)}</summary><p {...E(`faq.${i}.a`)}>{pick(r.a, lang)}</p></details>)}</div></>;
     case "video": {
       const id = youtubeId(d.url ?? "");
       if (!id) return null;
@@ -326,7 +329,7 @@ function Section({ inv, block, lang, guest, preview }: { inv: Invitation; block:
     }
     case "custom":
       if (!title && !pick(d.text, lang) && !d.image) return null;
-      return <>{heading}{d.image && <img className="custom-img" src={d.image} alt="" loading="lazy" />}{pick(d.text, lang) && <p className="lead pre">{pick(d.text, lang)}</p>}
+      return <>{heading}{d.image && <img className="custom-img" src={d.image} alt="" loading="lazy" />}{pick(d.text, lang) && <p className="lead pre" {...E("text")}>{pick(d.text, lang)}</p>}
         {safeUrl(d.url) && pick(d.button, lang) && <a className="btn" target="_blank" rel="noreferrer" href={safeUrl(d.url)}>{pick(d.button, lang)}</a>}</>;
     case "calendar": {
       if (!inv.details.date) return null;

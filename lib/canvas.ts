@@ -1,6 +1,6 @@
 // Free elements on the page: what can be placed, and how it is painted.
 import type { CSSProperties } from "react";
-import type { Move, Paint } from "./types";
+import type { Design, Lang, Layer, Move, Paint } from "./types";
 
 // Metallic finishes as gradients. Any color can also be picked by hand.
 export const PAINT_FOILS: { id: string; label: string; css: string }[] = [
@@ -47,6 +47,15 @@ export function textPaint(p: Paint | undefined): CSSProperties {
 
 // Where something sits after it was moved by hand. Sizes are in parts of the
 // page width, so the layout is the same on any phone, on desktop and in a photo.
+// Where a part sits for a language: the Arabic page can have its own positions.
+// Decor art is the same in both languages.
+export function moveOf(d: Design, key: string, lang: Lang): Move | undefined {
+  return d.splitAr && lang === "ar" && !key.startsWith("art.") ? d.movesAr?.[key] : d.moves?.[key];
+}
+export function posOf(l: Layer, d: Design, lang: Lang): Layer {
+  return d.splitAr && lang === "ar" && l.ar ? { ...l, ...l.ar } : l;
+}
+
 export function moveStyle(m?: Move): CSSProperties {
   if (!m) return {};
   return {
