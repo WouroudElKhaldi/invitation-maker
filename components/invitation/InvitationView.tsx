@@ -8,6 +8,7 @@ import "./invitation.css";
 import "./options.css";
 import "./canvas.css";
 import Layers from "./Layers";
+import Opening from "./Opening";
 import { moveOf, moveStyle } from "@/lib/canvas";
 import { fontPlan, googleFontHref } from "@/lib/fonts";
 
@@ -341,52 +342,6 @@ function Section({ inv, block, lang, guest, preview }: { inv: Invitation; block:
   }
 }
 
-const CLASSIC_OPENINGS = ["ribbon", "doors", "envelope", "curtain", "seal"];
-const TWO_PANELS = ["swing", "updown", "diagonal", "fold"];
-
-function Opening({ inv, lang, guest, onTap, onDone }: { inv: Invitation; lang: Lang; guest?: PageGuest; onTap: () => void; onDone: () => void }) {
-  const [open, setOpen] = useState(false);
-  const design = inv.design, kind = design.opening;
-  const classic = CLASSIC_OPENINGS.includes(kind);
-  const a = pick(inv.details.nameA, lang), b = pick(inv.details.nameB, lang);
-  const initials = inv.details.nameB.en || inv.details.nameB.ar ? [a, b].filter(Boolean).map((n) => n.trim().charAt(0)).join(lang === "ar" ? " و " : " & ") : a.trim().charAt(0);
-  const go = () => {
-    if (open) return;
-    setOpen(true);
-    onTap();
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setTimeout(onDone, reduced ? 0 : 1100 * ((design.motionSpeed || 100) / 100));
-  };
-  const image = design.openingImage;
-  const panel = (side: string) => (image ? { backgroundImage: `url(${image})`, backgroundSize: classic || TWO_PANELS.includes(kind) ? "200% 100%" : "cover", backgroundPosition: classic || TWO_PANELS.includes(kind) ? side : "center" } : undefined);
-  const art = !image && (kind === "ribbon" || !classic);
-  const strips = kind === "blinds" ? 8 : kind === "corners" ? 4 : 0;
-  const mark = !design.openingMark || design.openingMark === "auto" ? (kind === "ribbon" ? "bow" : "seal") : design.openingMark;
-  const artId = decorOf(design).id;
-  const name = classic ? `opening-${kind === "ribbon" ? "doors ribbon" : kind}` : `op-new op-${kind}`;
-  return (
-    <button type="button" className={`opening ${name} ${open ? "is-open" : ""} ${image ? "has-image" : ""}`} onClick={go} aria-label={label(inv, "open", lang)}>
-      {strips > 0
-        ? Array.from({ length: strips }, (_, i) => <span key={i} className="panel strip" style={{ "--i": i } as CSSProperties} />)
-        : <>
-          <span className="panel p1" style={panel("left")}>{!image && design.theme === "arabesque" && <StarField id="op1" />}{art && <DecorPiece design={design} spot="tl" />}{art && !classic && !TWO_PANELS.includes(kind) && <DecorPiece design={design} spot="br" />}</span>
-          <span className="panel p2" style={panel("right")}>{!image && design.theme === "arabesque" && <StarField id="op2" />}{art && (kind === "ribbon" || TWO_PANELS.includes(kind)) && <DecorPiece design={design} spot="br" />}</span>
-        </>}
-      {kind === "envelope" && <span className="flap" />}
-      {kind === "petals" && Array.from({ length: 26 }, (_, i) => <i key={i} className="op-burst" style={{ "--a": `${(i * 360) / 26}deg`, animationDelay: `${(i % 5) * 30}ms` } as CSSProperties} />)}
-      <span className="opening-center">
-        {mark === "bow" && <SilkBow />}
-        {mark === "seal" && <span className="seal">{initials || (design.logo ? <img src={design.logo} alt="" /> : <Motif id={design.motif === "none" ? "star" : design.motif} size={40} />)}</span>}
-        {mark === "flower" && <DecorMini id={artId === "none" ? "fa-rose-blush" : artId} size={130} />}
-        {mark === "monogram" && <span className="op-mono">{initials}</span>}
-        {mark === "names" && <span className="op-names">{a}{b && <><i>{lang === "ar" ? "و" : "&"}</i>{b}</>}</span>}
-        {guest && <b className="opening-guest">{label(inv, "dear", lang)} <bdi>{guest.name}</bdi></b>}
-        <small>{label(inv, "open", lang)}</small>
-      </span>
-    </button>
-  );
-}
-
 function Effect({ design }: { design: Invitation["design"] }) {
   const fx = EFFECTS.find((e) => e.id === design.effect);
   if (!fx || fx.id === "none") return null;
@@ -406,6 +361,7 @@ export default function InvitationView({ inv, initialLang, preview = false, repl
   const lang = forced ?? localLang;
   const skip = inv.design.opening === "none" || (preview && replayKey === 0);
   const [opened, setOpened] = useState(skip);
+  const [opening, setOpening] = useState(false);
   const [playing, setPlaying] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -420,7 +376,7 @@ export default function InvitationView({ inv, initialLang, preview = false, repl
     return () => ro.disconnect();
   }, []);
 
-  useEffect(() => { setOpened(skip); }, [replayKey, skip]);
+  useEffect(() => { setOpened(skip); setOpening(false); }, [replayKey, skip]);
 
   // Runs in the guest's browser, so a link preview in a chat does not count as opened.
   const token = guest?.token;
@@ -472,7 +428,7 @@ export default function InvitationView({ inv, initialLang, preview = false, repl
   const blocks = inv.blocks.filter((b) => b.enabled);
 
   return (
-    <div ref={root} className={`inv ${preview ? "is-editing" : ""} ${font.script ? "font-script" : ""} hs-${d.headingStyle ?? "plain"} bs-${d.buttonStyle ?? "auto"} mg-${d.monogramStyle ?? "ring"} nl-${d.nameLayout ?? "stack"} hp-${d.heroPos ?? "center"} ta-${d.textAlign ?? "center"} ha-${d.heroAnim ?? "none"} dm-${d.decorMotion ?? "none"} df-${d.decorFilter ?? "none"} ${opened ? "is-live" : ""} ${d.letterSpacing ? "has-tracking" : ""} ${d.nameColor ? "has-name-color" : ""} ${d.headingColor ? "has-head-color" : ""} theme-${d.theme} font-${font.id} scroll-${d.scroll} tex-${d.texture} sect-${d.sectionStyle ?? "plain"} bg-${d.bgStyle ?? "flat"} ${d.bgImage ? "has-bg" : ""} ${tex && !d.bgImage ? `has-tex ${tex.tint ? "tex-tint" : ""}` : ""} ${foil}`} style={vars} dir={lang === "ar" ? "rtl" : "ltr"} lang={lang}>
+    <div ref={root} className={`inv ${preview ? "is-editing" : ""} ${font.script ? "font-script" : ""} hs-${d.headingStyle ?? "plain"} bs-${d.buttonStyle ?? "auto"} mg-${d.monogramStyle ?? "ring"} nl-${d.nameLayout ?? "stack"} hp-${d.heroPos ?? "center"} ta-${d.textAlign ?? "center"} ha-${d.heroAnim ?? "none"} dm-${d.decorMotion ?? "none"} df-${d.decorFilter ?? "none"} ${opened ? "is-live" : ""} ${opening ? "is-opening" : ""} ${d.letterSpacing ? "has-tracking" : ""} ${d.nameColor ? "has-name-color" : ""} ${d.headingColor ? "has-head-color" : ""} theme-${d.theme} font-${font.id} scroll-${d.scroll} tex-${d.texture} sect-${d.sectionStyle ?? "plain"} bg-${d.bgStyle ?? "flat"} ${d.bgImage ? "has-bg" : ""} ${tex && !d.bgImage ? `has-tex ${tex.tint ? "tex-tint" : ""}` : ""} ${foil}`} style={vars} dir={lang === "ar" ? "rtl" : "ltr"} lang={lang}>
       {families.map((f) => <link key={f} rel="stylesheet" precedence="default" href={googleFontHref(f)} />)}
       {d.customCss && <style dangerouslySetInnerHTML={{ __html: d.customCss.replace(/<\/style/gi, "") }} />}
       {d.theme === "arabesque" && !d.bgImage && <StarField id="bgstars" />}
@@ -496,7 +452,7 @@ export default function InvitationView({ inv, initialLang, preview = false, repl
           <p>{[pick(inv.details.nameA, lang), pick(inv.details.nameB, lang)].filter(Boolean).join(lang === "ar" ? " و " : " & ")}</p>
         </footer>
       </main>
-      {!opened && d.opening !== "none" && <Opening key={replayKey} inv={inv} lang={lang} guest={guest} onTap={() => toggleMusic(true)} onDone={() => setOpened(true)} />}
+      {!opened && d.opening !== "none" && <Opening key={replayKey} inv={inv} lang={lang} guest={guest} onTap={() => { toggleMusic(true); setOpening(true); }} onDone={() => setOpened(true)} />}
     </div>
   );
 }

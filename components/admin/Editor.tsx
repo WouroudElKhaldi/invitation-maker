@@ -595,7 +595,8 @@ export default function Editor({ initial }: { initial: Invitation }) {
       setReplay((r) => r + 1);
       await wait(1600);
       scroller.querySelector<HTMLElement>(".opening")?.click();
-      await wait(1700 * ((inv.design.motionSpeed || 100) / 100));
+      // Wait until the opening has finished and gone, up to a few seconds.
+      for (let i = 0; i < 40 && scroller.querySelector(".opening"); i++) await wait(150);
     }
     await wait(1400);
     // About 1.6 seconds per screen, at an even pace.

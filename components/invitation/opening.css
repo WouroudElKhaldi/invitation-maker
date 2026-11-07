@@ -1,0 +1,246 @@
+/* Openings: paper, silk and wax, moving slowly and softly. Every time is multiplied by the motion speed. */
+@property --op-r { syntax: "<length>"; inherits: true; initial-value: 0px; }
+
+.opening {
+  all: unset; position: fixed; inset: 0; z-index: 40; display: block; cursor: pointer; overflow: hidden; -webkit-tap-highlight-color: transparent; perspective: 1600px;
+  --e: cubic-bezier(.76, 0, .24, 1);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --paper: color-mix(in srgb, var(--accent2) 14%, var(--surface));
+  --paper2: color-mix(in srgb, var(--accent2) 32%, var(--surface));
+  --line: color-mix(in srgb, var(--accent) 34%, transparent);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .22 0 0 0 0 .38 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.opening.is-open { pointer-events: none; }
+.op-cover { position: absolute; inset: 0; display: block; }
+
+/* A sheet of paper */
+.op-leaf {
+  position: absolute; inset: 0; display: block; overflow: hidden; background-color: var(--paper);
+  background-image: var(--grain), radial-gradient(130% 90% at 28% 12%, rgb(255 255 255 / .6), transparent 62%), linear-gradient(165deg, var(--paper), var(--paper2));
+  background-size: 180px 180px, 100% 100%, 100% 100%; background-repeat: repeat, no-repeat, no-repeat;
+}
+.op-leaf::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 38%, rgb(255 255 255 / .32) 50%, transparent 62%) 0 0 / 260% 100% no-repeat; animation: opsheen calc(7s * var(--ms, 1)) ease-in-out infinite; }
+.op-frame { position: absolute; inset: 16px; border: 1px solid var(--line); pointer-events: none; }
+.op-frame::after { content: ""; position: absolute; inset: 5px; border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent); }
+.op-shade { position: absolute; inset: 0; z-index: 2; background: rgb(40 20 60); opacity: 0; pointer-events: none; }
+.op-leaf .dc { z-index: 1; width: calc(min(70%, 300px) * var(--dsize, 1)); }
+.op-leaf .starfield { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--accent); opacity: .12; }
+.has-image .op-leaf { background-color: var(--surface); }
+.has-image .op-leaf::after { display: none; }
+.has-image .op-frame, .has-image .op-frame::after { border-color: rgb(255 255 255 / .55); }
+@keyframes opsheen { 0%, 55% { background-position: 120% 0; } 100% { background-position: -20% 0; } }
+
+/* The middle: a mark, the guest's name and the words to tap */
+.opening-center { position: absolute; z-index: 6; top: 50%; left: 50%; translate: -50% -50%; display: grid; justify-items: center; gap: 18px; width: max-content; max-width: 86vw; color: var(--ink); text-align: center; }
+.op-words { display: grid; justify-items: center; gap: 10px; transition: opacity calc(.4s * var(--ms, 1)) ease, translate calc(.5s * var(--ms, 1)) var(--out); }
+.opening-guest { font-family: var(--head); font-weight: 400; font-size: 23px; line-height: 1.25; color: inherit; }
+.op-hint { display: flex; align-items: center; gap: 12px; color: color-mix(in srgb, var(--ink) 82%, transparent); font-size: 12px; letter-spacing: .28em; text-transform: uppercase; animation: ophint calc(2.8s * var(--ms, 1)) ease-in-out infinite; }
+.op-hint::before, .op-hint::after { content: ""; width: 28px; height: 1px; background: currentColor; opacity: .55; }
+.op-hint:lang(ar) { font-size: 16px; letter-spacing: 0; }
+.has-image .opening-center { color: #fff; }
+.has-image .op-hint, .has-image .opening-guest { color: #fff; text-shadow: 0 1px 8px rgb(0 0 0 / .55); }
+.is-open .op-words { opacity: 0; translate: 0 8px; }
+@keyframes ophint { 50% { opacity: .45; } }
+
+/* Marks */
+.op-wax { position: relative; display: block; width: 112px; height: 112px; filter: drop-shadow(0 7px 9px rgb(40 20 60 / .32)) drop-shadow(0 1px 1px rgb(40 20 60 / .3)); animation: opbreathe calc(3.4s * var(--ms, 1)) ease-in-out infinite; }
+.op-wax-half { position: absolute; inset: 0; display: grid; place-items: center; color: color-mix(in srgb, var(--accent) 55%, black); }
+.op-wax-half svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.op-wax-half > :not(svg) { position: relative; width: 46%; height: 46%; object-fit: contain; }
+.op-wax .h1 { clip-path: polygon(0 0, 53% 0, 47% 30%, 56% 55%, 46% 78%, 51% 100%, 0 100%); }
+.op-wax .h2 { clip-path: polygon(53% 0, 100% 0, 100% 100%, 51% 100%, 46% 78%, 56% 55%, 47% 30%); }
+.is-open .op-wax { animation: none; }
+.is-open .op-wax .h1 { animation: opcrack1 calc(1s * var(--ms, 1)) var(--e) both; }
+.is-open .op-wax .h2 { animation: opcrack2 calc(1s * var(--ms, 1)) var(--e) both; }
+@keyframes opbreathe { 50% { scale: 1.03; } }
+@keyframes opcrack1 { 0% { transform: none; } 18% { transform: scale(.94); } 30% { transform: scale(.97) translateX(-2px) rotate(-3deg); opacity: 1; } 75% { opacity: 0; } 100% { transform: translate(-34px, 70px) rotate(-24deg); opacity: 0; } }
+@keyframes opcrack2 { 0% { transform: none; } 18% { transform: scale(.94); } 30% { transform: scale(.97) translateX(2px) rotate(3deg); opacity: 1; } 75% { opacity: 0; } 100% { transform: translate(34px, 76px) rotate(22deg); opacity: 0; } }
+
+.bow { display: block; width: 216px; filter: drop-shadow(0 8px 12px rgb(60 30 90 / .22)); }
+.op-bow, .op-flower, .op-mono, .op-names { display: block; }
+.op-bow { animation: opfloat calc(4s * var(--ms, 1)) ease-in-out infinite alternate; }
+.op-flower .dc-mini { filter: drop-shadow(0 6px 10px rgb(60 30 90 / .18)); }
+.op-mono { display: grid; place-items: center; width: 104px; height: 104px; border: 1px solid var(--accent); border-radius: 50%; outline: 1px solid var(--line); outline-offset: 5px; background: color-mix(in srgb, var(--surface) 70%, transparent); font-family: var(--head); font-size: 26px; color: var(--accent); }
+.op-names { font-family: var(--head); font-size: 34px; line-height: 1.15; color: var(--ink); }
+.op-names i, .env-names i { display: block; margin-block: 4px; font-style: normal; font-size: .55em; color: var(--accent); }
+.is-open .op-bow, .is-open .op-flower, .is-open .op-mono, .is-open .op-names { animation: opmark calc(.9s * var(--ms, 1)) var(--e) both; }
+@keyframes opfloat { from { translate: 0 -3px; } to { translate: 0 4px; } }
+@keyframes opmark { 0% { scale: 1; } 22% { scale: .95; opacity: 1; } 100% { scale: 1.14; opacity: 0; filter: blur(3px); } }
+
+/* Leaves that part: the cover waits for the mark to go, then moves for 1.4s */
+.op-cover > .op-leaf, .op-band { transition: transform calc(1.4s * var(--ms, 1)) var(--e) calc(.42s * var(--ms, 1)), opacity calc(.5s * var(--ms, 1)) ease calc(1.2s * var(--ms, 1)), clip-path calc(1.4s * var(--ms, 1)) var(--e) calc(.42s * var(--ms, 1)), filter calc(1.4s * var(--ms, 1)) var(--e) calc(.42s * var(--ms, 1)); }
+.op-shade { transition: opacity calc(1.4s * var(--ms, 1)) var(--e) calc(.42s * var(--ms, 1)); }
+
+/* Doors, with a silk ribbon, hinged, top and bottom, folded, diagonal */
+.op-ribbon .l1, .op-doors .l1, .op-swing .l1, .op-curtain .l1 { inset: 0 50% 0 0; }
+.op-ribbon .l2, .op-doors .l2, .op-swing .l2, .op-curtain .l2 { inset: 0 0 0 50%; }
+.op-ribbon .l1, .op-doors .l1 { box-shadow: inset -1px 0 0 var(--line); }
+.op-ribbon .l1 .op-shade, .op-doors .l1 .op-shade { background: linear-gradient(to left, rgb(40 20 60 / .5), transparent 35%); }
+.op-ribbon .l2 .op-shade, .op-doors .l2 .op-shade { background: linear-gradient(to right, rgb(40 20 60 / .5), transparent 35%); }
+.op-ribbon .op-frame, .op-doors .op-frame { inset: 16px 10px; }
+.is-open.op-ribbon .l1, .is-open.op-doors .l1, .is-open.op-ribbon .b1 { transform: translateX(-102%); }
+.is-open.op-ribbon .l2, .is-open.op-doors .l2, .is-open.op-ribbon .b2 { transform: translateX(102%); }
+.is-open.op-doors .op-shade, .is-open.op-ribbon .op-shade { opacity: .35; }
+.op-band { position: absolute; z-index: 3; top: 50%; height: 34px; margin-top: -17px; background: linear-gradient(to bottom, color-mix(in srgb, var(--accent2) 55%, var(--accent)), color-mix(in srgb, var(--accent2) 70%, white) 28%, color-mix(in srgb, var(--accent2) 80%, var(--accent)) 52%, color-mix(in srgb, var(--accent2) 62%, white) 76%, color-mix(in srgb, var(--accent2) 50%, var(--accent))); box-shadow: 0 3px 8px rgb(60 30 90 / .18); }
+.op-band.b1 { left: 0; right: 50%; }
+.op-band.b2 { left: 50%; right: 0; }
+.op-ribbon .opening-center { gap: 6px; }
+.op-ribbon .op-words { margin-top: 18px; }
+.is-open.op-ribbon .op-bow { animation: opuntie calc(.85s * var(--ms, 1)) var(--e) both; }
+@keyframes opuntie { 0% { scale: 1; } 25% { scale: 1.04; opacity: 1; } 100% { scale: .6; translate: 0 -20px; opacity: 0; } }
+
+.op-swing .l1 { transform-origin: left center; }
+.op-swing .l2 { transform-origin: right center; }
+.op-swing .l1 .op-shade { background: linear-gradient(to left, rgb(40 20 60 / .7), rgb(40 20 60 / .25)); }
+.op-swing .l2 .op-shade { background: linear-gradient(to right, rgb(40 20 60 / .7), rgb(40 20 60 / .25)); }
+.is-open.op-swing .l1 { transform: rotateY(-100deg); opacity: 0; }
+.is-open.op-swing .l2 { transform: rotateY(100deg); opacity: 0; }
+.is-open.op-swing .op-shade { opacity: .6; }
+
+.op-updown .l1, .op-fold .l1 { inset: 0 0 50% 0; }
+.op-updown .l2, .op-fold .l2 { inset: 50% 0 0 0; }
+.op-updown .l1, .op-fold .l1 { box-shadow: inset 0 -1px 0 var(--line); }
+.op-updown .op-frame, .op-fold .op-frame { inset: 16px; }
+.is-open.op-updown .l1 { transform: translateY(-102%); }
+.is-open.op-updown .l2 { transform: translateY(102%); }
+.op-fold .l1 { transform-origin: top center; }
+.op-fold .l2 { transform-origin: bottom center; }
+.is-open.op-fold .l1 { transform: rotateX(96deg); opacity: 0; }
+.is-open.op-fold .l2 { transform: rotateX(-96deg); opacity: 0; }
+
+.op-diagonal .l1 { clip-path: polygon(0 0, 100% 0, 0 100%); }
+.op-diagonal .l2 { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.op-diagonal .op-frame { display: none; }
+.is-open.op-diagonal .l1 { transform: translate(-75%, -75%); }
+.is-open.op-diagonal .l2 { transform: translate(75%, 75%); }
+
+/* Corners and blinds */
+.op-strip.op-leaf { transition: transform calc(1.1s * var(--ms, 1)) var(--e) calc((.4s + var(--i) * .07s) * var(--ms, 1)), opacity calc(.5s * var(--ms, 1)) ease calc((.9s + var(--i) * .07s) * var(--ms, 1)); }
+.op-blinds .op-strip { inset: auto 0; top: calc(var(--i) * 100% / 7); height: calc(100% / 7 + 1px); transform-origin: center; }
+.op-blinds .op-strip .op-shade { background: linear-gradient(to bottom, rgb(255 255 255 / .4), rgb(40 20 60 / .5)); transition: opacity calc(1.1s * var(--ms, 1)) var(--e) calc((.4s + var(--i) * .07s) * var(--ms, 1)); }
+.op-blinds .op-strip + .op-strip { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent) 14%, transparent); }
+.is-open.op-blinds .op-strip { transform: rotateX(88deg); opacity: 0; }
+.is-open.op-blinds .op-shade { opacity: .5; }
+.op-corners .s0 { inset: 0 50% 50% 0; }
+.op-corners .s1 { inset: 0 0 50% 50%; }
+.op-corners .s2 { inset: 50% 50% 0 0; }
+.op-corners .s3 { inset: 50% 0 0 50%; }
+.is-open.op-corners .s0 { transform: translate(-102%, -102%); }
+.is-open.op-corners .s1 { transform: translate(102%, -102%); }
+.is-open.op-corners .s2 { transform: translate(-102%, 102%); }
+.is-open.op-corners .s3 { transform: translate(102%, 102%); }
+.op-corners .op-strip { --i: 0 !important; }
+
+/* Silk curtains: soft folds that gather to the sides, or rise */
+.op-curtain .op-leaf, .op-curtain-up .op-leaf {
+  background-color: color-mix(in srgb, var(--accent2) 70%, var(--accent));
+  background-image: linear-gradient(to bottom, rgb(255 255 255 / .2), transparent 26%, transparent 70%, rgb(40 20 60 / .14)), repeating-linear-gradient(90deg, color-mix(in srgb, var(--accent2) 58%, var(--accent)) 0, color-mix(in srgb, var(--accent2) 82%, white) 21px, color-mix(in srgb, var(--accent2) 74%, var(--accent)) 34px, color-mix(in srgb, var(--accent2) 58%, var(--accent)) 46px);
+  background-size: 100% 100%;
+}
+.op-curtain .op-frame, .op-curtain .dc, .op-curtain-up .op-frame, .op-curtain-up .dc { display: none; }
+.op-curtain .l1 { transform-origin: left center; box-shadow: inset -10px 0 18px -10px rgb(40 20 60 / .3); }
+.op-curtain .l2 { transform-origin: right center; box-shadow: inset 10px 0 18px -10px rgb(40 20 60 / .3); }
+.op-curtain .op-cover > .op-leaf, .op-curtain-up .op-cover > .op-leaf { transition-duration: calc(1.6s * var(--ms, 1)), calc(.6s * var(--ms, 1)); transition-delay: calc(.42s * var(--ms, 1)), calc(1.45s * var(--ms, 1)); }
+.is-open.op-curtain .l1 { transform: scaleX(.14) skewY(-3deg); opacity: 0; }
+.is-open.op-curtain .l2 { transform: scaleX(.14) skewY(3deg); opacity: 0; }
+.op-curtain-up .l1 { transform-origin: top center; }
+.is-open.op-curtain-up .l1 { transform: scaleY(.1); opacity: 0; }
+.op-curtain .opening-center, .op-curtain-up .opening-center { color: color-mix(in srgb, var(--ink) 90%, black); }
+
+/* One sheet: wax seal, book, flip, lift, drop, slide, roll */
+.op-seal .op-cover > .op-leaf { transition: opacity calc(1.1s * var(--ms, 1)) ease calc(.6s * var(--ms, 1)), transform calc(1.5s * var(--ms, 1)) var(--out) calc(.6s * var(--ms, 1)), filter calc(1.1s * var(--ms, 1)) ease calc(.6s * var(--ms, 1)); }
+.is-open.op-seal .l1 { opacity: 0; transform: scale(1.08); filter: blur(4px); }
+
+.op-book .l1 { transform-origin: left center; box-shadow: 10px 0 30px rgb(40 20 60 / .2); }
+.inv[dir="rtl"] .op-book .l1 { transform-origin: right center; }
+.op-book .op-shade { background: linear-gradient(to right, rgb(40 20 60 / .6), rgb(40 20 60 / .1)); }
+.is-open.op-book .l1 { transform: rotateY(-150deg); opacity: 0; }
+.inv[dir="rtl"] .is-open.op-book .l1 { transform: rotateY(150deg); }
+.is-open.op-book .op-shade { opacity: .7; }
+.op-book .op-cover > .op-leaf { transition-duration: calc(1.6s * var(--ms, 1)), calc(.4s * var(--ms, 1)); transition-delay: calc(.42s * var(--ms, 1)), calc(1.5s * var(--ms, 1)); }
+
+.op-flip .l1 { backface-visibility: hidden; }
+.is-open.op-flip .l1 { transform: rotateY(180deg) scale(.9); }
+
+.op-lift .l1, .op-drop .l1, .op-slide-l .l1, .op-slide-r .l1 { box-shadow: 0 0 60px rgb(40 20 60 / .25); }
+.is-open.op-lift .l1 { transform: translateY(-106%) rotate(-2deg); }
+.is-open.op-drop .l1 { transform: translateY(106%) rotate(2deg); }
+.is-open.op-slide-l .l1 { transform: translateX(-108%) rotate(-2deg); }
+.is-open.op-slide-r .l1 { transform: translateX(108%) rotate(2deg); }
+
+.op-roll .l1 { clip-path: inset(0 0 0 0); }
+.is-open.op-roll .l1 { clip-path: inset(0 0 100% 0); }
+.op-roller { position: absolute; z-index: 5; left: -2%; right: -2%; bottom: -6px; height: 30px; border-radius: 15px; background: linear-gradient(to bottom, var(--paper2), color-mix(in srgb, var(--surface) 80%, white) 35%, var(--paper) 55%, color-mix(in srgb, var(--accent2) 50%, var(--surface))); box-shadow: 0 -4px 12px rgb(40 20 60 / .2), 0 6px 14px rgb(40 20 60 / .25); transition: translate calc(1.4s * var(--ms, 1)) var(--e) calc(.42s * var(--ms, 1)), opacity calc(.4s * var(--ms, 1)) ease calc(1.6s * var(--ms, 1)), scale calc(1.4s * var(--ms, 1)) var(--e) calc(.42s * var(--ms, 1)); }
+.is-open .op-roller { translate: 0 calc(-100vh - 24px); scale: 1 1.3; opacity: 0; }
+
+/* A circle that opens, with a ring of light */
+.op-iris .l1, .op-ring .l1 { -webkit-mask: radial-gradient(circle at 50% 50%, #0000 var(--op-r), #000 calc(var(--op-r) + 36px)); mask: radial-gradient(circle at 50% 50%, #0000 var(--op-r), #000 calc(var(--op-r) + 36px)); }
+.op-iris, .op-ring { transition: --op-r calc(1.5s * var(--ms, 1)) var(--e) calc(.42s * var(--ms, 1)); }
+.is-open.op-iris, .is-open.op-ring { --op-r: 64vmax; }
+.op-halo { position: absolute; z-index: 4; top: 50%; left: 50%; width: calc(var(--op-r) * 2 + 18px); height: calc(var(--op-r) * 2 + 18px); translate: -50% -50%; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--accent) 70%, white); box-shadow: 0 0 18px color-mix(in srgb, var(--accent2) 80%, white), inset 0 0 18px color-mix(in srgb, var(--accent2) 80%, white); opacity: 0; transition: opacity calc(.3s * var(--ms, 1)) ease calc(.42s * var(--ms, 1)); }
+.is-open .op-halo { opacity: 1; }
+
+/* Soft: a veil, mist, a zoom, petals */
+.op-veil .l1 { background-image: var(--grain), repeating-linear-gradient(60deg, rgb(255 255 255 / .16) 0 1px, transparent 1px 9px), repeating-linear-gradient(-60deg, rgb(255 255 255 / .16) 0 1px, transparent 1px 9px), radial-gradient(130% 90% at 28% 12%, rgb(255 255 255 / .6), transparent 62%), linear-gradient(165deg, var(--paper), var(--paper2)); background-size: 180px 180px, auto, auto, 100% 100%, 100% 100%; transform-origin: 50% 0; }
+.op-veil .op-cover > .op-leaf { transition: transform calc(1.6s * var(--ms, 1)) var(--e) calc(.42s * var(--ms, 1)), opacity calc(1.2s * var(--ms, 1)) ease calc(.6s * var(--ms, 1)), filter calc(1.4s * var(--ms, 1)) ease calc(.5s * var(--ms, 1)); }
+.is-open.op-veil .l1 { transform: translateY(-14%) scale(1.12) skewX(-4deg); opacity: 0; filter: blur(8px); }
+.op-mist .op-cover > .op-leaf, .op-zoom .op-cover > .op-leaf, .op-petals .op-cover > .op-leaf { transition: opacity calc(1.2s * var(--ms, 1)) ease calc(.5s * var(--ms, 1)), transform calc(1.5s * var(--ms, 1)) var(--out) calc(.42s * var(--ms, 1)), filter calc(1.3s * var(--ms, 1)) ease calc(.42s * var(--ms, 1)); }
+.is-open.op-mist .l1 { opacity: 0; filter: blur(24px); transform: scale(1.1); }
+.is-open.op-zoom .l1 { opacity: 0; transform: scale(1.7); }
+.is-open.op-petals .l1 { opacity: 0; transform: scale(1.04); }
+.op-burst { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.op-burst i { position: absolute; top: 50%; left: 50%; width: 18px; height: 24px; margin: -12px 0 0 -9px; border-radius: 75% 0 75% 0; background: radial-gradient(circle at 30% 25%, #fff, color-mix(in srgb, var(--accent2) 85%, white) 40%, color-mix(in srgb, var(--accent2) 70%, var(--accent))); box-shadow: 0 2px 5px rgb(60 30 90 / .15); opacity: 0; scale: var(--s); }
+.op-burst i:nth-child(4n) { background: radial-gradient(circle at 30% 25%, #fff, color-mix(in srgb, var(--accent) 45%, white) 45%, color-mix(in srgb, var(--accent) 75%, white)); }
+.op-burst i:nth-child(5n) { background: radial-gradient(circle at 30% 25%, #fff, var(--surface) 60%, color-mix(in srgb, var(--accent2) 30%, var(--surface))); }
+.is-open .op-burst i { animation: oppetal calc(2s * var(--ms, 1)) var(--out) calc(.3s * var(--ms, 1) + var(--w)) both; }
+@keyframes oppetal { 0% { opacity: 0; transform: rotate(var(--a)) translateY(0) rotate(0); } 8% { opacity: 1; } 70% { opacity: .9; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--d) * -1)) rotate(320deg); } }
+
+/* The envelope: a real envelope with a lined flap and a card that rises out of it */
+.op-envelope { --ew: min(86vw, 480px); --eh: calc(var(--ew) / 1.42); }
+.op-envelope .op-cover { background-color: color-mix(in srgb, var(--accent2) 18%, var(--bg)); background-image: var(--grain), radial-gradient(70% 55% at 50% 48%, color-mix(in srgb, var(--surface) 85%, white), transparent 100%); background-size: 180px 180px, 100% 100%; transition: opacity calc(.8s * var(--ms, 1)) ease calc(1.95s * var(--ms, 1)); }
+.op-envelope .op-cover > .dc { opacity: .95; transition: opacity calc(.8s * var(--ms, 1)) ease calc(1.6s * var(--ms, 1)), transform calc(1.6s * var(--ms, 1)) var(--out) calc(1.4s * var(--ms, 1)); }
+.env { position: absolute; top: 50%; left: 50%; width: var(--ew); height: var(--eh); translate: -50% -50%; display: block; border-radius: 4px; box-shadow: 0 40px 60px -30px rgb(60 30 90 / .45), 0 12px 24px -14px rgb(60 30 90 / .3); transition: box-shadow calc(.6s * var(--ms, 1)) ease calc(1.8s * var(--ms, 1)); }
+.env-inside { position: absolute; inset: 0; border-radius: 4px; background: color-mix(in srgb, var(--accent2) 42%, var(--surface)); box-shadow: inset 0 24px 30px -20px rgb(40 20 60 / .4); }
+.env-card { position: absolute; z-index: 2; left: 6%; right: 6%; top: 6%; height: 88%; display: grid; place-content: center; justify-items: center; gap: 4px; padding: 14px; border-radius: 2px; background-color: var(--surface); background-image: var(--grain), linear-gradient(170deg, color-mix(in srgb, var(--surface) 70%, white), var(--surface)); background-size: 180px 180px, 100% 100%; box-shadow: 0 -4px 14px rgb(40 20 60 / .12); color: var(--ink); text-align: center; }
+.env-card .op-frame { inset: 8px; }
+.env-names { font-family: var(--head); font-size: 26px; line-height: 1.1; }
+.env-names i { margin-block: 1px; }
+.env-rule { width: 40px; height: 1px; margin-top: 6px; background: var(--accent); opacity: .6; }
+.env-pocket { position: absolute; inset: 0; z-index: 3; }
+.env-piece { position: absolute; inset: 0; filter: drop-shadow(0 -1px 1.5px rgb(40 20 60 / .16)) drop-shadow(0 -6px 10px rgb(40 20 60 / .07)); }
+.env-piece .op-leaf { border-radius: 4px; }
+.env-piece.pl .op-leaf { clip-path: polygon(0 0, 54% 54%, 0 100%); filter: brightness(.975); }
+.env-piece.pr .op-leaf { clip-path: polygon(100% 0, 46% 54%, 100% 100%); filter: brightness(.975); }
+.env-piece.pb .op-leaf { clip-path: polygon(0 100%, 3% 96%, 50% 46%, 97% 96%, 100% 100%); }
+.env-flap { position: absolute; z-index: 4; inset: 0 0 auto; height: 60%; transform-origin: 50% 0; filter: drop-shadow(0 3px 3px rgb(40 20 60 / .2)) drop-shadow(0 10px 14px rgb(40 20 60 / .1)); }
+.env-flap > * { position: absolute; inset: 0; clip-path: polygon(0 0, 100% 0, 52% 98%, 50% 100%, 48% 98%); border-radius: 4px 4px 0 0; }
+.env-liner { display: block; opacity: 0; background-color: color-mix(in srgb, var(--accent2) 70%, var(--accent)); background-image: radial-gradient(circle, rgb(255 255 255 / .5) 1.3px, transparent 1.7px), radial-gradient(circle, rgb(255 255 255 / .25) 1.1px, transparent 1.5px), linear-gradient(to bottom, rgb(40 20 60 / .2), transparent 40%); background-size: 16px 16px, 16px 16px, 100% 100%; background-position: 0 0, 8px 8px, 0 0; }
+.op-envelope .opening-center { top: calc(50% + var(--eh) * .1); }
+.op-envelope .op-wax { width: 86px; height: 86px; }
+.op-envelope .op-words { position: absolute; top: calc(50% + var(--eh) * .4 + 26px); left: 50%; translate: -50% 0; width: max-content; max-width: 86vw; }
+.is-open.op-envelope .op-words { translate: -50% 8px; }
+.op-envelope .bow { width: 150px; }
+/* 0 to .9s the seal breaks, .45 to 1.4s the flap opens, 1.2 to 2.1s the card rises, then all of it gives way to the page */
+.is-open .env-face { animation: opface calc(1s * var(--ms, 1)) step-end calc(.45s * var(--ms, 1)) both; }
+.is-open .env-liner { animation: opliner calc(1s * var(--ms, 1)) step-end calc(.45s * var(--ms, 1)) both; }
+.is-open .env-card { animation: opcard calc(1.5s * var(--ms, 1)) var(--e) calc(1.2s * var(--ms, 1)) both; }
+.is-open .env-pocket, .is-open .env-inside { animation: oppocket calc(.9s * var(--ms, 1)) var(--e) calc(1.85s * var(--ms, 1)) both; }
+.is-open.op-envelope .env { box-shadow: 0 40px 60px -30px transparent; }
+.is-open.op-envelope .op-cover { opacity: 0; }
+.is-open.op-envelope .op-cover > .dc { opacity: 0; transform: scale(1.1); }
+@keyframes opflap { 0% { transform: perspective(900px) rotateX(0); z-index: 4; } 50% { z-index: 4; } 51% { z-index: 1; } 100% { transform: perspective(900px) rotateX(180deg); z-index: 1; } }
+@keyframes opface { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes opliner { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 1; } }
+@keyframes opcard { 0% { transform: none; } 50% { transform: translateY(-58%); } 72% { transform: translateY(-58%) scale(1.02); opacity: 1; } 100% { transform: translateY(-40%) scale(1.7); opacity: 0; } }
+@keyframes oppocket { to { transform: translateY(45%); opacity: 0; } }
+.is-open .env-flap { animation-name: opflap, opgone; animation-duration: calc(1s * var(--ms, 1)), calc(.7s * var(--ms, 1)); animation-delay: calc(.45s * var(--ms, 1)), calc(1.85s * var(--ms, 1)); animation-timing-function: var(--e), ease; animation-fill-mode: both, both; }
+@keyframes opgone { to { opacity: 0; } }
+
+/* The page settles in as the cover leaves */
+.inv.is-opening .sheet { animation: opbloom calc(2.4s * var(--ms, 1)) var(--out) backwards; transform-origin: 50% 380px; }
+@keyframes opbloom { from { transform: scale(1.045); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .opening *, .opening *::before, .opening *::after { animation: none !important; transition: none !important; }
+  .inv.is-opening .sheet { animation: none; }
+}
