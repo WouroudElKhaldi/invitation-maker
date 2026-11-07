@@ -80,6 +80,7 @@ export async function start({ phone = false } = {}) {
       for (const id of made) {
         fs.rmSync(path.join(ROOT, "data", "invitations", `${id}.json`), { force: true });
         fs.rmSync(path.join(ROOT, "data", "guests", `${id}.json`), { force: true });
+        for (const x of ["jpg", "json"]) fs.rmSync(path.join(ROOT, "data", "previews", `${id}.${x}`), { force: true });
       }
       if (errors.length) { console.log("  page errors:", [...new Set(errors)].slice(0, 5)); fails++; }
       await browser.close();

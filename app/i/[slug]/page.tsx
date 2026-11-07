@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { getBySlug } from "@/lib/store";
 import InvitationView from "@/components/invitation/InvitationView";
 import FitScript from "@/components/invitation/FitScript";
+import HostedFonts from "@/components/invitation/HostedFonts";
+import { pageFonts } from "@/lib/fontCache";
+import { shareMeta } from "@/lib/shareMeta";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }> };
@@ -15,13 +18,12 @@ const published = async (slug: string) => {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const inv = await published((await params).slug);
   if (!inv) return { robots: { index: false } };
-  const lang = inv.languages === "both" ? inv.primaryLang : inv.languages;
-  const title = [inv.details.nameA[lang], inv.details.nameB[lang]].filter(Boolean).join(lang === "ar" ? " و " : " & ");
-  return { title, description: inv.details.headline[lang], robots: { index: false, follow: false }, openGraph: { title, description: inv.details.headline[lang] } };
+  return shareMeta(inv);
 }
 
 export default async function Page({ params }: Props) {
   const inv = await published((await params).slug);
   if (!inv) notFound();
-  return <><FitScript /><InvitationView inv={inv} /></>;
+  const fonts = await pageFonts(inv);
+  return <><FitScript /><HostedFonts fonts={fonts} /><InvitationView inv={inv} localFonts={fonts.local} /></>;
 }

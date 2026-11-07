@@ -33,6 +33,12 @@ Fine art flowers are in `public/art` and real materials in `public/textures`. So
 - Send links with the WhatsApp button, copy them, or download a QR code. Export the list as a CSV file for Excel.
 - Guest lists live in `data/guests/`, one file per invitation, and are deleted with the invitation. `lib/guests.ts` is the file to replace with database calls.
 
+## What guests get
+
+- **Fonts from this site**: guest pages do not call Google. The first time an invitation is published (or opened), `lib/fontCache.ts` fetches each font it uses once, keeps the files in `data/cache/fonts` and serves them from `/fonts/<file>`, cached for a year. The font rules are written into the page and the main language's fonts are preloaded, so the names show in their own font from the start. The editor still loads fonts from Google.
+- **Link preview**: opening Share on a published invitation makes the picture that WhatsApp, Messages and Facebook show with the link: the main screen in the guests' first language, 1200 x 630. It is only made again after the design or wording changed. It lives in `data/previews` and is served at `/og/<invitation id>`; until one exists a plain card with the names and colours stands in.
+- **Less motion**: when a guest's phone is set to reduce motion, the opening, effects, moving flowers and scroll animations are switched off and every section simply shows.
+
 ## PDF
 
 Under Share in the editor: a card as an A5 page for printing, or the whole invitation on one long page without the map and reply form.

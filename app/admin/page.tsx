@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { deleteInvitation, getInvitation, listInvitations, listRequests, saveInvitation } from "@/lib/store";
 import { deleteGuests, listGuests } from "@/lib/guests";
+import { deletePreview } from "@/lib/preview";
 import { EVENTS, uid } from "@/lib/catalog";
 import AdminNav from "@/components/admin/AdminNav";
 import Dashboard, { type Card } from "@/components/admin/Dashboard";
@@ -25,6 +26,7 @@ export default async function Admin() {
     const id = String(form.get("id"));
     await deleteInvitation(id);
     await deleteGuests(id);
+    await deletePreview(id);
     revalidatePath("/admin");
   }
   async function duplicate(form: FormData) {

@@ -4,6 +4,9 @@ import { getInvitation } from "@/lib/store";
 import { listGuests } from "@/lib/guests";
 import InvitationView from "@/components/invitation/InvitationView";
 import FitScript from "@/components/invitation/FitScript";
+import HostedFonts from "@/components/invitation/HostedFonts";
+import { pageFonts } from "@/lib/fontCache";
+import { shareMeta } from "@/lib/shareMeta";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ id: string; token: string }> };
@@ -19,15 +22,13 @@ async function load({ id, token }: { id: string; token: string }) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const found = await load(await params);
   if (!found) return { robots: { index: false } };
-  const { details, languages, primaryLang } = found.inv;
-  const lang = languages === "both" ? primaryLang : languages;
-  const title = [details.nameA[lang], details.nameB[lang]].filter(Boolean).join(lang === "ar" ? " و " : " & ");
-  return { title, description: details.headline[lang], robots: { index: false, follow: false }, referrer: "no-referrer", openGraph: { title, description: details.headline[lang] } };
+  return shareMeta(found.inv, { referrer: "no-referrer" });
 }
 
 export default async function Page({ params }: Props) {
   const found = await load(await params);
   if (!found) notFound();
   const { token, name, seats, table, status, count, message } = found.guest;
-  return <><FitScript /><InvitationView inv={found.inv} guest={{ token, name, seats, table: table ?? "", status, count, message }} /></>;
+  const fonts = await pageFonts(found.inv);
+  return <><FitScript /><HostedFonts fonts={fonts} /><InvitationView inv={found.inv} localFonts={fonts.local} guest={{ token, name, seats, table: table ?? "", status, count, message }} /></>;
 }

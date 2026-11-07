@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import type { PageGuest, Block, Invitation, L, Lang } from "@/lib/types";
-import { isDark, EFFECTS, FONTS, ITEM_BLOCKS, LABELS, LINK_BLOCKS, PAGE_TEXTURES, TEXT_BLOCKS, decorOf, rsvpClosed } from "@/lib/catalog";
+import { isDark, EFFECTS, ITEM_BLOCKS, LABELS, LINK_BLOCKS, PAGE_TEXTURES, TEXT_BLOCKS, decorOf, rsvpClosed } from "@/lib/catalog";
 import { ArchFrame, Divider, LancetFrame, LanternString, Motif, SilkBow, StarField } from "./Ornaments";
 import { DecorLayer, DecorMini, DecorPiece, decorVars } from "./Decor";
 import "./invitation.css";
@@ -9,6 +9,7 @@ import "./options.css";
 import "./canvas.css";
 import Layers from "./Layers";
 import { moveOf, moveStyle } from "@/lib/canvas";
+import { fontPlan, googleFontHref } from "@/lib/fonts";
 
 const pick = (v: L | undefined, lang: Lang) => {
   if (!v) return "";
@@ -398,7 +399,8 @@ function Effect({ design }: { design: Invitation["design"] }) {
   ))}</div>;
 }
 
-export default function InvitationView({ inv, initialLang, preview = false, replayKey = 0, guest }: { inv: Invitation; initialLang?: Lang; preview?: boolean; replayKey?: number; guest?: PageGuest }) {
+// localFonts: families the page already serves itself (guest pages); the rest come from Google.
+export default function InvitationView({ inv, initialLang, preview = false, replayKey = 0, guest, localFonts }: { inv: Invitation; initialLang?: Lang; preview?: boolean; replayKey?: number; guest?: PageGuest; localFonts?: string[] }) {
   const [localLang, setLang] = useState<Lang>(initialLang ?? inv.primaryLang);
   const forced = inv.languages === "both" ? null : inv.languages;
   const lang = forced ?? localLang;
@@ -446,12 +448,12 @@ export default function InvitationView({ inv, initialLang, preview = false, repl
     else { a.pause(); setPlaying(false); }
   };
 
-  const font = FONTS.find((f) => f.id === inv.design.font) ?? FONTS[0];
   const d = inv.design;
-  const mix = { enHead: d.fontEnHead || font.headEn, enBody: d.fontEnBody || font.bodyEn, arHead: d.fontArHead || font.headAr, arBody: d.fontArBody || font.bodyAr };
+  const { font, mix, all: planned } = fontPlan(inv);
   const head = d.customHead?.trim() || (lang === "ar" ? mix.arHead : mix.enHead);
   const body = d.customBody?.trim() || (lang === "ar" ? mix.arBody : mix.enBody);
-  const families = useMemo(() => [...new Set([mix.enHead, mix.enBody, mix.arHead, mix.arBody, d.customHead?.trim(), d.customBody?.trim(), ...(d.layers ?? []).map((l) => l.font)].filter(Boolean) as string[])], [mix.enHead, mix.enBody, mix.arHead, mix.arBody, d.customHead, d.customBody, d.layers]);
+  // In the editor every font of both languages loads, so switching the preview language is instant.
+  const families = (preview ? [...new Set([mix.enHead, mix.enBody, mix.arHead, mix.arBody, ...planned])] : planned).filter((f) => !localFonts?.includes(f));
 
   const p = d.palette;
   const tex = PAGE_TEXTURES.find((t) => t.id === d.pageTexture && t.id !== "none");
@@ -471,7 +473,7 @@ export default function InvitationView({ inv, initialLang, preview = false, repl
 
   return (
     <div ref={root} className={`inv ${preview ? "is-editing" : ""} ${font.script ? "font-script" : ""} hs-${d.headingStyle ?? "plain"} bs-${d.buttonStyle ?? "auto"} mg-${d.monogramStyle ?? "ring"} nl-${d.nameLayout ?? "stack"} hp-${d.heroPos ?? "center"} ta-${d.textAlign ?? "center"} ha-${d.heroAnim ?? "none"} dm-${d.decorMotion ?? "none"} df-${d.decorFilter ?? "none"} ${opened ? "is-live" : ""} ${d.letterSpacing ? "has-tracking" : ""} ${d.nameColor ? "has-name-color" : ""} ${d.headingColor ? "has-head-color" : ""} theme-${d.theme} font-${font.id} scroll-${d.scroll} tex-${d.texture} sect-${d.sectionStyle ?? "plain"} bg-${d.bgStyle ?? "flat"} ${d.bgImage ? "has-bg" : ""} ${tex && !d.bgImage ? `has-tex ${tex.tint ? "tex-tint" : ""}` : ""} ${foil}`} style={vars} dir={lang === "ar" ? "rtl" : "ltr"} lang={lang}>
-      {families.map((f) => <link key={f} rel="stylesheet" precedence="default" href={`https://fonts.googleapis.com/css2?family=${encodeURIComponent(f).replaceAll("%20", "+")}&display=swap`} />)}
+      {families.map((f) => <link key={f} rel="stylesheet" precedence="default" href={googleFontHref(f)} />)}
       {d.customCss && <style dangerouslySetInnerHTML={{ __html: d.customCss.replace(/<\/style/gi, "") }} />}
       {d.theme === "arabesque" && !d.bgImage && <StarField id="bgstars" />}
       <Effect design={d} />

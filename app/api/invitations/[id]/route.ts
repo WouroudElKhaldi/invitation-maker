@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { pageFonts } from "@/lib/fontCache";
 import { isAdmin } from "@/lib/auth";
 import { getInvitation, listInvitations, saveInvitation } from "@/lib/store";
 import type { Invitation } from "@/lib/types";
@@ -60,5 +61,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   if (!files.every((p) => file.test(p))) return fail("One of the uploaded files is not valid.");
   if (body.status === "published" && (!body.details.date || !(body.details.nameA.en.trim() || body.details.nameA.ar.trim()))) return fail("Add a name and a date before publishing.");
   await saveInvitation({ ...body, id, createdAt: saved.createdAt, updatedAt: new Date().toISOString() });
+  // Fetch the fonts of a published invitation now, so its first guest does not wait for them.
+  if (body.status === "published") void pageFonts(body).catch(() => {});
   return NextResponse.json({ ok: true });
 }

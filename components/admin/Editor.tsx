@@ -43,6 +43,8 @@ export default function Editor({ initial }: { initial: Invitation }) {
   const [device, setDevice] = useState<"phone" | "desktop">("phone");
   const [zoom, setZoom] = useState(85);
   const [photo, setPhoto] = useState("");
+  // The picture WhatsApp and others show with the link; "v" changes when a new one is stored.
+  const [og, setOg] = useState<{ v?: number; busy?: boolean }>({});
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("All");
   const [, setTick] = useState(0);
@@ -361,6 +363,53 @@ export default function Editor({ initial }: { initial: Invitation }) {
       setPhoto("Saved to your downloads.");
     });
   };
+
+  // The link picture: the main screen as guests see it, centred on a soft blurred copy of itself, 1200 x 630.
+  // It is only made again when the design or wording changed since the last one.
+  const ogKey = (() => {
+    const text = JSON.stringify([inv.design, inv.details, inv.languages, inv.primaryLang]);
+    let h = 5381;
+    for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+  })();
+  const makePreview = async () => {
+    const hero = screen.current?.querySelector<HTMLElement>(".hero");
+    if (!hero) return;
+    const now = await fetch(`/api/invitations/${inv.id}/preview`).then((r) => r.json()).catch(() => ({}));
+    if (now.key === ogKey) { setOg({ v: now.v }); return; }
+    setOg((o) => ({ ...o, busy: true }));
+    await capture(hero, async () => {
+      const { toCanvas } = await import("html-to-image");
+      const shot = await toCanvas(hero, { pixelRatio: 1.6, backgroundColor: inv.design.palette.bg, cacheBust: true });
+      const c = document.createElement("canvas");
+      c.width = 1200; c.height = 630;
+      const g = c.getContext("2d")!;
+      g.fillStyle = inv.design.palette.bg; g.fillRect(0, 0, 1200, 630);
+      const k = Math.max(1200 / shot.width, 630 / shot.height) * 1.08;
+      g.filter = "blur(22px)";
+      g.drawImage(shot, (1200 - shot.width * k) / 2, (630 - shot.height * k) / 2, shot.width * k, shot.height * k);
+      g.filter = "none";
+      g.globalAlpha = .35; g.fillRect(0, 0, 1200, 630); g.globalAlpha = 1;
+      const h = 600, w = shot.width * (h / shot.height);
+      g.shadowColor = "rgba(40, 20, 70, .32)"; g.shadowBlur = 34; g.shadowOffsetY = 8;
+      g.drawImage(shot, (1200 - w) / 2, 15, w, h);
+      const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/jpeg", .86));
+      if (!blob) return;
+      const form = new FormData();
+      form.append("file", new File([blob], "preview.jpg", { type: "image/jpeg" }));
+      form.append("key", ogKey);
+      const saved = await fetch(`/api/invitations/${inv.id}/preview`, { method: "PUT", body: form }).then((r) => r.json()).catch(() => ({}));
+      if (saved.v) setOg({ v: saved.v });
+    });
+    setOg((o) => ({ ...o, busy: false }));
+  };
+  const published = inv.status === "published";
+  useEffect(() => {
+    if (tab !== "share" || !panel || !published) return;
+    const t = window.setTimeout(makePreview, 700);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, panel, published]);
 
   // "card" is the main screen on an A5 page for printing. "whole" is every section on one long page.
   const savePdf = async (kind: "card" | "whole") => {
@@ -790,6 +839,9 @@ export default function Editor({ initial }: { initial: Invitation }) {
             ? <>{missing.length > 0 && <p className="warn">Add {missing.join(" and ")} before publishing.</p>}<button type="button" className="primary" disabled={missing.length > 0} onClick={() => patch({ status: "published" })}>Publish invitation</button></>
             : <>
               <div className="link-box"><code dir="ltr">{link}</code><button type="button" className="ghost" onClick={() => { navigator.clipboard?.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? "Copied" : "Copy link"}</button></div>
+              <div className="field"><span>Link preview</span><small>What WhatsApp and Messages show with the link. It is made again when you open Share after changing the design.</small>
+                {og.v ? <img className="og-shot" src={`/og/${inv.id}?v=${og.v}`} alt="Link preview" width={1200} height={630} /> : <div className="og-shot is-empty">{og.busy ? "Making the preview…" : ""}</div>}
+                {og.busy && og.v && <small role="status">Updating the preview…</small>}</div>
               <div className="btn-line"><a className="ghost" href={link} target="_blank" rel="noreferrer">Open page</a><a className="ghost" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(link)}`}>Send on WhatsApp</a></div>
               {origin.includes("localhost") && <p className="warn">This link only works on this computer until the site is online.</p>}
               <div className="field"><span>QR code for this link</span><QrBox link={link} file={inv.slug} /></div>
