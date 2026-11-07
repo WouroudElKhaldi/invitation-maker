@@ -17,7 +17,9 @@
 .inv[dir="rtl"] { font-size: calc(19px * var(--scale, 1)); line-height: 1.9; }
 .inv[dir="rtl"] * { letter-spacing: 0 !important; text-transform: none !important; }
 .inv h1, .inv h2, .inv h3, .inv p, .inv ol, .inv blockquote { margin: 0; padding: 0; }
-.inv .sheet { position: relative; z-index: 1; width: min(100%, 520px); margin-inline: auto; background-color: var(--bg); container-type: inline-size; }
+/* One fixed design canvas (420 wide), scaled as a whole to each screen, so every phone,
+   the desktop, the photo and the PDF show exactly the same layout. --fit is set by the page. */
+.inv .sheet { position: relative; z-index: 1; width: 420px; zoom: var(--fit, 1); margin-inline: auto; background-color: var(--bg); container-type: inline-size; }
 .inv.has-bg .sheet { background-color: color-mix(in srgb, var(--bg) 82%, transparent); }
 .inv .starfield { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--accent); opacity: .1; pointer-events: none; }
 .inv > .starfield { z-index: 0; }
@@ -32,8 +34,8 @@
 .lang-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Main screen */
-.hero { position: relative; min-height: var(--screen); display: grid; place-items: center; padding: 76px 40px 56px; text-align: center; overflow: hidden; }
-.hero-names { min-height: calc(var(--screen) * .7); }
+.hero { position: relative; min-height: 875px; display: grid; place-items: center; padding: 76px 40px 56px; text-align: center; overflow: hidden; }
+.hero-names { min-height: 612px; }
 .hero-inner { position: relative; z-index: 2; max-width: 400px; }
 .hero-motif { color: var(--accent); margin-block-end: 16px; }
 .motif { display: inline-block; vertical-align: middle; }

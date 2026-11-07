@@ -518,6 +518,8 @@ export default function Editor({ initial }: { initial: Invitation }) {
     const page = node.closest(".inv") ?? node.querySelector(".inv");
     page?.classList.add("no-anim");
     page?.classList.remove("is-editing");
+    // Files are made at the design size, so they match every screen exactly.
+    if (page instanceof HTMLElement) { page.dataset.capture = "1"; page.style.setProperty("--fit", "1"); }
     setSel(null);
     // Masks from files are turned into inline data, which the picture maker can read.
     const masked = [...node.querySelectorAll<HTMLElement>(".ly-mask")].filter((m) => /url\("?\//.test(m.style.maskImage || m.style.webkitMaskImage));
@@ -546,6 +548,7 @@ export default function Editor({ initial }: { initial: Invitation }) {
     });
     page?.classList.remove("no-anim");
     page?.classList.add("is-editing");
+    if (page instanceof HTMLElement) { delete page.dataset.capture; page.style.setProperty("--fit", String(Math.min(page.clientWidth || 420, 520) / 420)); }
     inlined.forEach(({ m, before }) => { m.style.maskImage = before; m.style.webkitMaskImage = before; });
     setZoom(before);
   };

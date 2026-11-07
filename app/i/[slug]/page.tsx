@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getBySlug } from "@/lib/store";
 import InvitationView from "@/components/invitation/InvitationView";
+import FitScript from "@/components/invitation/FitScript";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }> };
@@ -22,5 +23,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function Page({ params }: Props) {
   const inv = await published((await params).slug);
   if (!inv) notFound();
-  return <InvitationView inv={inv} />;
+  return <><FitScript /><InvitationView inv={inv} /></>;
 }

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getInvitation } from "@/lib/store";
 import { listGuests } from "@/lib/guests";
 import InvitationView from "@/components/invitation/InvitationView";
+import FitScript from "@/components/invitation/FitScript";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ id: string; token: string }> };
@@ -28,5 +29,5 @@ export default async function Page({ params }: Props) {
   const found = await load(await params);
   if (!found) notFound();
   const { token, name, seats, table, status, count, message } = found.guest;
-  return <InvitationView inv={found.inv} guest={{ token, name, seats, table: table ?? "", status, count, message }} />;
+  return <><FitScript /><InvitationView inv={found.inv} guest={{ token, name, seats, table: table ?? "", status, count, message }} /></>;
 }

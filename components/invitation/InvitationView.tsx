@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import type { PageGuest, Block, Invitation, L, Lang } from "@/lib/types";
 import { isDark, EFFECTS, FONTS, ITEM_BLOCKS, LABELS, LINK_BLOCKS, PAGE_TEXTURES, TEXT_BLOCKS, decorOf, rsvpClosed } from "@/lib/catalog";
 import { ArchFrame, Divider, LancetFrame, LanternString, Motif, SilkBow, StarField } from "./Ornaments";
@@ -404,6 +404,16 @@ export default function InvitationView({ inv, initialLang, preview = false, repl
   const [playing, setPlaying] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
   const root = useRef<HTMLDivElement>(null);
+  // The design canvas is 420 wide; it is scaled to the screen, up to 520 on large screens.
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const fit = () => { if (!el.dataset.capture) el.style.setProperty("--fit", String(Math.min(el.clientWidth || 420, 520) / 420)); };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => { setOpened(skip); }, [replayKey, skip]);
 
