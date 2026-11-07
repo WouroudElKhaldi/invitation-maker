@@ -23,8 +23,8 @@ const local = env();
 export const login = { email: process.env.TEST_EMAIL || local.ADMIN_EMAIL, password: process.env.TEST_PASSWORD || local.ADMIN_PASSWORD };
 
 // { phone: true } gives a touch phone the size of an iPhone 14.
-export async function start({ phone = false } = {}) {
-  const browser = await chromium.launch({ channel: "chrome" });
+export async function start({ phone = false, args = [] } = {}) {
+  const browser = await chromium.launch({ channel: "chrome", args });
   const ctx = await browser.newContext(phone
     ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, acceptDownloads: true }
     : { viewport: { width: 1440, height: 1000 }, acceptDownloads: true });

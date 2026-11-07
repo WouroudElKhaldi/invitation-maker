@@ -328,3 +328,7 @@ kbd { display: inline-block; padding: 2px 7px; border: 1px solid #d9cfe6; border
 /* Link preview in Share */
 .og-shot { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630; border-radius: 10px; border: 1px solid var(--st-line); background: var(--st-tint); object-fit: cover; }
 .og-shot.is-empty { display: grid; place-items: center; font-size: 13px; color: var(--st-soft); }
+
+/* While a video is recorded, the phone shows only the invitation */
+.is-recording .device .block:hover, .is-recording .device .hero:hover { outline: none; }
+.is-recording .device { cursor: default; }

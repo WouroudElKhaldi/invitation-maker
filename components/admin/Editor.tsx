@@ -14,6 +14,7 @@ import "./editor.css";
 
 import { Bi, Choice, Upload, Pick, Slider, OptionalColor, PaintPicker, Ico, ICON, PART_NAMES, layerName, el } from "./editor/fields";
 import { BlockForm } from "./editor/BlockForm";
+import { download, onBackdrop, printPdf, toBlob } from "./editor/compose";
 import { NAV, TITLES, Icon, TEMPLATE_FONTS, ELEMENT_FONTS, FONT_PARTS, ENGLISH_CHOICES, ARABIC_CHOICES, DARK_TEXTURES, FRESH, TemplateTile, type Tab } from "./editor/menus";
 
 export default function Editor({ initial }: { initial: Invitation }) {
@@ -381,18 +382,7 @@ export default function Editor({ initial }: { initial: Invitation }) {
     await capture(hero, async () => {
       const { toCanvas } = await import("html-to-image");
       const shot = await toCanvas(hero, { pixelRatio: 1.6, backgroundColor: inv.design.palette.bg, cacheBust: true });
-      const c = document.createElement("canvas");
-      c.width = 1200; c.height = 630;
-      const g = c.getContext("2d")!;
-      g.fillStyle = inv.design.palette.bg; g.fillRect(0, 0, 1200, 630);
-      const k = Math.max(1200 / shot.width, 630 / shot.height) * 1.08;
-      g.filter = "blur(22px)";
-      g.drawImage(shot, (1200 - shot.width * k) / 2, (630 - shot.height * k) / 2, shot.width * k, shot.height * k);
-      g.filter = "none";
-      g.globalAlpha = .35; g.fillRect(0, 0, 1200, 630); g.globalAlpha = 1;
-      const h = 600, w = shot.width * (h / shot.height);
-      g.shadowColor = "rgba(40, 20, 70, .32)"; g.shadowBlur = 34; g.shadowOffsetY = 8;
-      g.drawImage(shot, (1200 - w) / 2, 15, w, h);
+      const c = onBackdrop(shot, 1200, 630, inv.design.palette.bg, "height", true);
       const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/jpeg", .86));
       if (!blob) return;
       const form = new FormData();
@@ -411,15 +401,28 @@ export default function Editor({ initial }: { initial: Invitation }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, panel, published]);
 
-  // "card" is the main screen on an A5 page for printing. "whole" is every section on one long page.
-  const savePdf = async (kind: "card" | "whole") => {
-    const node = screen.current?.querySelector<HTMLElement>(kind === "card" ? ".hero" : ".sheet");
+  // Print cards are the main screen at 300 dpi with bleed and crop marks: "dl" is the tall 99 x 210 mm card,
+  // which has the shape of the screen; "a5" puts it on an A5 card over a soft backdrop of its own colours.
+  // "whole" is every section on one long page.
+  const PRINT = { dl: { trimW: 99, trimH: 210, fit: "cover" as const, label: "DL 99 x 210 mm" }, a5: { trimW: 148, trimH: 210, fit: "height" as const, label: "A5 148 x 210 mm" } };
+  const heroShot = async (hero: HTMLElement) => {
+    const { toCanvas } = await import("html-to-image");
+    return toCanvas(hero, { pixelRatio: 3, backgroundColor: inv.design.palette.bg, cacheBust: true });
+  };
+  const savePdf = async (kind: "dl" | "a5" | "whole") => {
+    const node = screen.current?.querySelector<HTMLElement>(kind === "whole" ? ".sheet" : ".hero");
     if (!node) { setPhoto("Turn on the Main screen section first."); return; }
     setPhoto("Preparing your PDF…");
     await capture(node, async () => {
+      if (kind !== "whole") {
+        const p = PRINT[kind];
+        const pdf = await printPdf(await heroShot(node), { ...p, bg: inv.design.palette.bg, title: inv.slug, note: `${inv.slug} - ${p.label} - 3 mm bleed - 300 dpi` });
+        download(pdf, `${inv.slug}-${kind}-print.pdf`);
+        setPhoto("Saved to your downloads. Send it to the print shop as it is.");
+        return;
+      }
       const { toJpeg } = await import("html-to-image");
       const { PDFDocument } = await import("pdf-lib");
-      const base = { quality: 0.94, backgroundColor: inv.design.palette.bg, cacheBust: true };
       // The real page is laid out for the file, then put back as it was.
       const undo: (() => void)[] = [];
       const set = (el: HTMLElement, styles: Record<string, string>) => {
@@ -429,35 +432,88 @@ export default function Editor({ initial }: { initial: Invitation }) {
       };
       let shot: string;
       try {
-        if (kind === "card") {
-          const device = node.closest<HTMLElement>(".device");
-          if (device) set(device, { width: "600px", "max-width": "none" });
-          const h = `${Math.round(node.clientWidth * 1.4142)}px`;
-          set(node, { height: h, "min-height": h });
-          await new Promise((r) => setTimeout(r, 200));
-          shot = await toJpeg(node, { ...base, pixelRatio: 3 });
-        } else {
-          node.querySelectorAll(".block").forEach((b) => b.classList.add("shown"));
-          // Maps and the reply form do nothing on paper.
-          const form = node.querySelector<HTMLElement>(".block-rsvp");
-          const line = form?.previousElementSibling as HTMLElement | null;
-          [form, line?.classList.contains("divider") ? line : null, ...node.querySelectorAll<HTMLElement>("iframe")].forEach((el) => { if (el) set(el, { display: "none" }); });
-          await new Promise((r) => setTimeout(r, 900));
-          shot = await toJpeg(node, { ...base, pixelRatio: Math.min(3, 14000 / node.scrollHeight) });
-        }
+        node.querySelectorAll(".block").forEach((b) => b.classList.add("shown"));
+        // Maps and the reply form do nothing on paper.
+        const form = node.querySelector<HTMLElement>(".block-rsvp");
+        const line = form?.previousElementSibling as HTMLElement | null;
+        [form, line?.classList.contains("divider") ? line : null, ...node.querySelectorAll<HTMLElement>("iframe")].forEach((el) => { if (el) set(el, { display: "none" }); });
+        await new Promise((r) => setTimeout(r, 900));
+        shot = await toJpeg(node, { quality: 0.94, backgroundColor: inv.design.palette.bg, cacheBust: true, pixelRatio: Math.min(3, 14000 / node.scrollHeight) });
       } finally { undo.reverse().forEach((u) => u()); }
       const doc = await PDFDocument.create();
       doc.setTitle(inv.slug);
       const picture = await doc.embedJpg(shot);
       const width = 419.53; // A5 width in points
-      const height = kind === "card" ? 595.28 : (width * picture.height) / picture.width;
-      doc.addPage([width, height]).drawImage(picture, { x: 0, y: 0, width, height });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([await doc.save() as BlobPart], { type: "application/pdf" }));
-      a.download = `${inv.slug}${kind === "card" ? "-card" : ""}.pdf`; a.click();
-      URL.revokeObjectURL(a.href);
+      doc.addPage([width, (width * picture.height) / picture.width]).drawImage(picture, { x: 0, y: 0, width, height: (width * picture.height) / picture.width });
+      download(new Blob([await doc.save() as BlobPart], { type: "application/pdf" }), `${inv.slug}.pdf`);
       setPhoto("Saved to your downloads.");
     });
+  };
+
+  // A 9:16 picture for Instagram and WhatsApp stories.
+  const saveStory = async () => {
+    const hero = screen.current?.querySelector<HTMLElement>(".hero");
+    if (!hero) { setPhoto("Turn on the Main screen section first."); return; }
+    setPhoto("Preparing your story…");
+    await capture(hero, async () => {
+      download(await toBlob(onBackdrop(await heroShot(hero), 1080, 1920, inv.design.palette.bg, "height"), "image/jpeg", .93), `${inv.slug}-story.jpg`);
+      setPhoto("Saved to your downloads.");
+    });
+  };
+
+  // A video of the invitation as a guest sees it: the opening, then a slow scroll to the end.
+  // Chrome records this tab, cut to the phone; it asks first.
+  const [recording, setRecording] = useState(false);
+  const recordVideo = async () => {
+    const device = screen.current?.closest<HTMLElement>(".device"), scroller = screen.current;
+    if (!device || !scroller) return;
+    const md = navigator.mediaDevices as MediaDevices & { getDisplayMedia?: (o: object) => Promise<MediaStream> };
+    if (!md?.getDisplayMedia || typeof MediaRecorder === "undefined") { setPhoto("Recording needs Chrome or Edge on a computer."); return; }
+    setPhoto("Choose \"This tab\" to start recording…");
+    let stream: MediaStream;
+    try { stream = await md.getDisplayMedia({ video: { frameRate: 30 }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include" }); }
+    catch { setPhoto("Recording was cancelled."); return; }
+    const [track] = stream.getVideoTracks();
+    const W = window as unknown as { CropTarget?: { fromElement: (el: Element) => Promise<unknown> } };
+    const croppable = track as MediaStreamTrack & { cropTo?: (t: unknown) => Promise<void> };
+    const before = zoom;
+    setSel(null); setRecording(true); fit();
+    try { if (W.CropTarget && croppable.cropTo) await croppable.cropTo(await W.CropTarget.fromElement(device)); } catch { /* the whole tab is recorded */ }
+    const type = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t)) ?? "";
+    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8_000_000 });
+    const parts: Blob[] = [];
+    rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+    const done = new Promise((ok) => { rec.onstop = ok; });
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    setPhoto("Recording… keep this tab open.");
+    scroller.scrollTop = 0;
+    rec.start(250);
+    if (inv.design.opening !== "none") {
+      setReplay((r) => r + 1);
+      await wait(1600);
+      scroller.querySelector<HTMLElement>(".opening")?.click();
+      await wait(1700 * ((inv.design.motionSpeed || 100) / 100));
+    }
+    await wait(1400);
+    // About 1.6 seconds per screen, at an even pace.
+    const far = scroller.scrollHeight - scroller.clientHeight;
+    const ms = Math.min(30000, Math.max(4000, (far / scroller.clientHeight) * 1600));
+    await new Promise<void>((ok) => {
+      const t0 = performance.now();
+      const step = (now: number) => {
+        const k = Math.min(1, (now - t0) / ms);
+        scroller.scrollTop = far * (k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+        if (k < 1) requestAnimationFrame(step); else ok();
+      };
+      requestAnimationFrame(step);
+    });
+    await wait(1200);
+    rec.stop(); await done;
+    stream.getTracks().forEach((t) => t.stop());
+    setRecording(false); setZoom(before); scroller.scrollTop = 0;
+    const mp4 = type.startsWith("video/mp4");
+    download(new Blob(parts, { type: type.split(";")[0] || "video/webm" }), `${inv.slug}.${mp4 ? "mp4" : "webm"}`);
+    setPhoto(mp4 ? "Saved to your downloads." : "Saved to your downloads as WebM (this browser cannot make MP4).");
   };
 
   const event = EVENTS.find((e) => e.id === inv.eventType);
@@ -478,7 +534,7 @@ export default function Editor({ initial }: { initial: Invitation }) {
   const title = [inv.details.nameA.en || inv.details.nameA.ar, inv.details.nameB.en || inv.details.nameB.ar].filter(Boolean).join(" & ") || event?.label.en || "Invitation";
 
   return (
-    <div className={`studio ${tall ? "is-tall" : ""}`}>
+    <div className={`studio ${tall ? "is-tall" : ""} ${recording ? "is-recording" : ""}`}>
       {/* eslint-disable-next-line @next/next/no-page-custom-font */}
       <link rel="stylesheet" href={TEMPLATE_FONTS} />
       {tab === "fonts" && FONT_PARTS.map((href) => <link key={href} rel="stylesheet" href={href} />)}
@@ -828,9 +884,12 @@ export default function Editor({ initial }: { initial: Invitation }) {
 
         {tab === "share" && <div className="stack">
           <div className="field"><span>Photo invitation</span><small>Saves the main screen as a high quality picture, in the language shown in the preview, ready to send on WhatsApp or Instagram.</small>
-            <button type="button" className="primary" onClick={savePhoto}>Save as photo</button></div>
-          <div className="field"><span>PDF</span><small>The card is an A5 page for printing. The whole invitation is every section on one long page, without the map and reply form.</small>
-            <div className="btn-line"><button type="button" className="ghost" onClick={() => savePdf("card")}>Card for printing</button><button type="button" className="ghost" onClick={() => savePdf("whole")}>Whole invitation</button></div>
+            <button type="button" className="primary" onClick={savePhoto}>Save as photo</button>
+            <div className="btn-line"><button type="button" className="ghost" onClick={saveStory}>Story picture (9:16)</button><button type="button" className="ghost" disabled={recording} onClick={recordVideo}>{recording ? "Recording…" : "Video"}</button></div>
+            <small>The video plays the opening and scrolls through the whole invitation. Chrome asks to share this tab: choose it and keep the tab open until it finishes.</small></div>
+          <div className="field"><span>PDF</span><small>Print cards are 300 dpi with 3 mm bleed and crop marks, ready for a print shop. The tall card (DL) has the shape of the main screen; on A5 it sits on a soft backdrop of its own colours. The whole invitation is every section on one long page, without the map and reply form.</small>
+            <div className="btn-line"><button type="button" className="ghost" onClick={() => savePdf("dl")}>Print card, tall (DL)</button><button type="button" className="ghost" onClick={() => savePdf("a5")}>Print card, A5</button></div>
+            <button type="button" className="ghost" onClick={() => savePdf("whole")}>Whole invitation</button>
             {photo && <small role="status">{photo}</small>}</div>
           <div className="field"><span>Guests</span><small>Add guests, send each one a personal link and follow their replies.</small>
             <Link className="ghost" href={`/admin/${inv.id}/guests`}>Open guest list</Link></div>
