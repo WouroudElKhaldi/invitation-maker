@@ -8,6 +8,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "reset-admin": "node scripts/reset-admin.mjs",
+    "test": "node --test tests/unit/*.test.ts",
     "test:e2e": "node tests/run.mjs",
     "check": "tsc --noEmit --incremental false"
   },

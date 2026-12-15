@@ -46,24 +46,31 @@ export type ClientRequest = { id: string; name: string; phone: string; event: st
 const REQUESTS = path.join(ROOT, "requests.json");
 
 export async function listRequests(): Promise<ClientRequest[]> {
-  try { return JSON.parse(await fs.readFile(REQUESTS, "utf8")); } catch { return []; }
+  try { return JSON.parse(await fs.readFile(REQUESTS, "utf8")); } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return []; // nobody has sent one yet
+    throw e; // a damaged file must never be replaced by an empty list
+  }
 }
 
-async function writeRequests(items: ClientRequest[]) {
-  await fs.mkdir(ROOT, { recursive: true });
-  const tmp = `${REQUESTS}.${process.pid}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(items, null, 2));
-  await fs.rename(tmp, REQUESTS);
+// Two people can send a request at the same moment, so changes run one at a time: each one reads the list
+// the one before it wrote.
+let queue: Promise<unknown> = Promise.resolve();
+function changeRequests(work: (items: ClientRequest[]) => ClientRequest[]): Promise<void> {
+  const run = queue.catch(() => {}).then(async () => {
+    const items = work(await listRequests());
+    await fs.mkdir(ROOT, { recursive: true });
+    const tmp = `${REQUESTS}.${process.pid}.tmp`;
+    await fs.writeFile(tmp, JSON.stringify(items, null, 2));
+    await fs.rename(tmp, REQUESTS);
+  });
+  queue = run;
+  return run;
 }
 
-export async function saveRequest(r: Omit<ClientRequest, "id" | "handled" | "createdAt">) {
-  await writeRequests([{ ...r, id: randomBytes(8).toString("hex"), handled: false, createdAt: new Date().toISOString() }, ...(await listRequests())]);
-}
+export const saveRequest = (r: Omit<ClientRequest, "id" | "handled" | "createdAt">) =>
+  changeRequests((items) => [{ ...r, id: randomBytes(8).toString("hex"), handled: false, createdAt: new Date().toISOString() }, ...items]);
 
-export async function markRequest(id: string, handled: boolean) {
-  await writeRequests((await listRequests()).map((r) => (r.id === id ? { ...r, handled } : r)));
-}
+export const markRequest = (id: string, handled: boolean) =>
+  changeRequests((items) => items.map((r) => (r.id === id ? { ...r, handled } : r)));
 
-export async function deleteRequest(id: string) {
-  await writeRequests((await listRequests()).filter((r) => r.id !== id));
-}
+export const deleteRequest = (id: string) => changeRequests((items) => items.filter((r) => r.id !== id));
