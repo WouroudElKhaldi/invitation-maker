@@ -3,6 +3,20 @@
 A private admin site for building Arabic, English or bilingual event invitations.
 Each invitation becomes its own page at `/i/<link-name>`.
 
+## Screenshots
+
+All names, orders and numbers here are sample data.
+
+<p align="center">
+  <img src="docs/screenshots/editor-laptop.webp" width="74%" alt="The editor on a laptop" />
+  <img src="docs/screenshots/editor-phone.webp" width="22%" alt="The editor on a phone" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/events-laptop.webp" width="74%" alt="Choosing an event on a laptop" />
+  <img src="docs/screenshots/events-phone.webp" width="22%" alt="Choosing an event on a phone" />
+</p>
+
 ## Run it
 
 ```
